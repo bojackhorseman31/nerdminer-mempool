@@ -22,6 +22,7 @@ extern uint32_t shares; // increase if blockhash has 32 bits of zeroes
 extern uint32_t valids; // increased if blockhash <= targethalfshares
 
 extern double best_diff; // track best diff
+extern double best_diff_today; // custom: best diff since local midnight
 
 extern monitor_data mMonitor;
 
@@ -78,6 +79,7 @@ void updateGlobalData(void){
             if (doc.containsKey("currentHashrate")) temp = String(doc["currentHashrate"].as<float>());
             if(temp.length()>18 + 3) //Exahashes more than 18 digits + 3 digits decimals
               gData.globalHash = temp.substring(0,temp.length()-18 - 3);
+            if (doc.containsKey("currentDifficulty")) gData.difficultyNum = doc["currentDifficulty"].as<double>();
             if (doc.containsKey("currentDifficulty")) temp = String(doc["currentDifficulty"].as<float>());
             if(temp.length()>10 + 3){ //Terahash more than 10 digits + 3 digit decimals
               temp = temp.substring(0,temp.length()-10 - 3);
@@ -512,4 +514,61 @@ pool_data getPoolData(void){
         } 
     }
     return pData;
+}
+
+// ---------------------------------------------------------------------------
+// Custom "Mi minero" screen data
+// ---------------------------------------------------------------------------
+
+// Reset the daily best share when the local day changes (needs NTP time)
+static long lastLocalDay = -1;
+static void checkDayRollover(void)
+{
+  unsigned long epoch = timeClient.getEpochTime(); // already includes timezone offset
+  if (epoch < 1700000000UL) return;                // NTP not synced yet
+  long today = (long)(epoch / 86400UL);
+  if (lastLocalDay == -1) { lastLocalDay = today; return; }
+  if (today != lastLocalDay) {
+    lastLocalDay = today;
+    best_diff_today = 0.0;
+  }
+}
+
+my_data getMyData(unsigned long mElapsed)
+{
+  my_data data;
+
+  updateGlobalData(); // network difficulty from mempool.space
+  checkDayRollover();
+
+  char buf[16] = {0};
+
+  data.btcPrice = getBTCprice();
+  data.currentHashRate = getCurrentHashRate(mElapsed);
+
+  suffix_string(best_diff_today, buf, 16, 0);
+  data.bestToday = buf;
+
+  memset(buf, 0, sizeof(buf));
+  suffix_string(best_diff, buf, 16, 0);
+  data.bestAll = buf;
+
+  if (best_diff > 0.0 && gData.difficultyNum > 0.0) {
+    memset(buf, 0, sizeof(buf));
+    suffix_string(gData.difficultyNum / best_diff, buf, 16, 0);
+    data.distance = String("x") + buf;
+  } else {
+    data.distance = "--";
+  }
+
+  uint64_t tm = upTime;
+  int mins = (tm / 60) % 60;
+  int hours = (tm / 3600) % 24;
+  int days = tm / 86400;
+  char timeMining[16] = {0};
+  snprintf(timeMining, sizeof(timeMining), "%dd %02dh%02dm", days, hours, mins);
+  data.timeMining = timeMining;
+
+  data.currentTime = getTime();
+  return data;
 }

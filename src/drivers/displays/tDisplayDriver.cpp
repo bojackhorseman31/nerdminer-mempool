@@ -249,6 +249,71 @@ void tDisplay_BTCprice(unsigned long mElapsed)
   background.pushSprite(0, 0);
 }
 
+// ---------------------------------------------------------------------------
+// Custom screen: "Mi minero" (drawn in code, no background image)
+// ---------------------------------------------------------------------------
+#define MY_ORANGE 0xFC60   // bitcoin orange
+#define MY_GREY   0x9CF3
+#define MY_PANEL  0x18E3
+
+void tDisplay_MyScreen(unsigned long mElapsed)
+{
+  my_data data = getMyData(mElapsed);
+
+  background.fillSprite(TFT_BLACK);
+
+  // Header bar
+  background.fillRect(0, 0, 320, 24, MY_ORANGE);
+  background.setFreeFont(FSSB9);
+  background.setTextSize(1);
+  background.setTextColor(TFT_BLACK);
+  background.setTextDatum(ML_DATUM);
+  background.drawString("MI NERDMINER", 8, 12, GFXFF);
+  background.setTextDatum(MR_DATUM);
+  background.drawString(data.currentTime.c_str(), 312, 12, GFXFF);
+
+  // BTC price (big)
+  background.setFreeFont(FSSB18);
+  background.setTextColor(TFT_WHITE);
+  background.setTextDatum(ML_DATUM);
+  background.drawString(data.btcPrice.c_str(), 8, 50, GFXFF);
+
+  // Hashrate (right side)
+  render.setFontSize(30);
+  render.rdrawString(data.currentHashRate.c_str(), 270, 36, MY_ORANGE);
+  background.setFreeFont(FSS9);
+  background.setTextColor(MY_GREY);
+  background.setTextDatum(ML_DATUM);
+  background.drawString("KH/s", 276, 52, GFXFF);
+
+  // Stats panel
+  background.fillRoundRect(4, 78, 312, 88, 6, MY_PANEL);
+
+  const int labelX = 14;
+  const int valueX = 306;
+  const int rows[3] = {96, 122, 148};
+  const char *labels[3] = {"Mejor share hoy", "Record historico", "Distancia al bloque"};
+  String values[3] = {data.bestToday, data.bestAll, data.distance};
+
+  for (int i = 0; i < 3; i++) {
+    background.setFreeFont(FSS9);
+    background.setTextColor(MY_GREY);
+    background.setTextDatum(ML_DATUM);
+    background.drawString(labels[i], labelX, rows[i], GFXFF);
+
+    background.setFreeFont(FSSB12);
+    background.setTextColor(i == 2 ? MY_ORANGE : TFT_WHITE);
+    background.setTextDatum(MR_DATUM);
+    background.drawString(values[i].c_str(), valueX, rows[i], GFXFF);
+  }
+
+  Serial.printf(">>> [MyScreen] %s KH/s | hoy %s | record %s | distancia %s | uptime %s\n",
+                data.currentHashRate.c_str(), data.bestToday.c_str(), data.bestAll.c_str(),
+                data.distance.c_str(), data.timeMining.c_str());
+
+  background.pushSprite(0, 0);
+}
+
 void tDisplay_LoadingScreen(void)
 {
   tft.fillScreen(TFT_BLACK);
@@ -270,7 +335,7 @@ void tDisplay_DoLedStuff(unsigned long frame)
 {
 }
 
-CyclicScreenFunction tDisplayCyclicScreens[] = {tDisplay_MinerScreen, tDisplay_ClockScreen, tDisplay_GlobalHashScreen, tDisplay_BTCprice};
+CyclicScreenFunction tDisplayCyclicScreens[] = {tDisplay_MyScreen, tDisplay_MinerScreen, tDisplay_ClockScreen, tDisplay_GlobalHashScreen, tDisplay_BTCprice};
 
 DisplayDriver tDisplayDriver = {
     tDisplay_Init,

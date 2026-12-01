@@ -54,6 +54,7 @@ volatile uint32_t valids; // increased if blockhash <= target
 
 // Track best diff
 double best_diff = 0.0;
+double best_diff_today = 0.0; // custom: best share since local midnight (not persisted)
 
 // Variables to hold data from custom textboxes
 //Track mining stats in non volatile memory
@@ -441,6 +442,8 @@ void runStratumWorker(void *name) {
                                         {
                                           if (itt->second->diff > best_diff)
                                             best_diff = itt->second->diff;
+                                          if (itt->second->diff > best_diff_today)
+                                            best_diff_today = itt->second->diff;
                                           if (itt->second->is32bit)
                                             shares++;
                                           if (itt->second->isValid)

@@ -1,0 +1,36 @@
+name: Build T-Display S3 firmware
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0   # auto_firmware_version.py reads git tags/commits
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/pip
+            ~/.platformio/.cache
+          key: ${{ runner.os }}-pio-${{ hashFiles('platformio.ini') }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install PlatformIO
+        run: pip install --upgrade platformio
+      - name: Build (LilyGO T-Display S3)
+        run: pio run -e NerdminerV2
+      - name: List firmware
+        run: find firmware .pio/build/NerdminerV2 -maxdepth 2 -name "*.bin" -type f || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: nerdminer-tdisplay-s3-${{ github.sha }}
+          path: |
+            firmware/
+            .pio/build/NerdminerV2/*.bin
+          if-no-files-found: error

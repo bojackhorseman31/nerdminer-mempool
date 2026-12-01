@@ -1,3 +1,17 @@
+# NerdMiner custom (fork personal)
+
+Fork de [BitMaker-hub/NerdMiner_v2](https://github.com/BitMaker-hub/NerdMiner_v2) (MIT) para **LilyGO T-Display S3**.
+
+**Cambios respecto al original**
+- Nueva pantalla **"Mi minero"** (la primera del ciclo): precio BTC, hashrate, mejor share de hoy (se reinicia a medianoche local), récord histórico y "distancia al bloque" (dificultad de red / tu mejor share).
+- CI simplificado: GitHub Actions compila solo el entorno `NerdminerV2` (T-Display S3) y publica los `.bin` como artefacto.
+
+**Flashear**: descarga el artefacto de la última ejecución en *Actions* y flashea `firmware/*factory*.bin` (o el merged) en la dirección `0x0` con https://espressif.github.io/esptool-js/ . Después configura Wi-Fi, pool (p. ej. `pool.nerdminers.org` / `public-pool.io`) y tu dirección BTC desde el portal "NerdMinerAP".
+
+**Sincronizar con el original**: `git fetch upstream && git merge upstream/master`
+
+---
+
 # NerdSoloMiner
 
 **The NerdSoloMiner v2**

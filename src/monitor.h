@@ -58,6 +58,7 @@ typedef struct{
   float progressPercent;
   int remainingBlocks;
   int halfHourFee;
+  double difficultyNum; // custom: network difficulty as number
 #ifdef NERDMINER_T_HMI
   int fastestFee;
   int hourFee;
@@ -123,7 +124,18 @@ typedef struct{
   String bestDifficulty;  // Your miners best difficulty
 }pool_data;
 
+typedef struct {          // custom "Mi minero" screen
+  String btcPrice;
+  String currentHashRate;
+  String bestToday;
+  String bestAll;
+  String distance;        // network difficulty / best share ever
+  String currentTime;
+  String timeMining;
+}my_data;
+
 void setup_monitor(void);
+my_data getMyData(unsigned long mElapsed);
 
 mining_data getMiningData(unsigned long mElapsed);
 clock_data getClockData(unsigned long mElapsed);
