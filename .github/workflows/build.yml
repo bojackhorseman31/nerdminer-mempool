@@ -42,7 +42,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp firmware/dev/NerdminerV2_factory.bin nerdminer-mempool-tdisplay-s3.bin
+          # the version folder depends on git tags (e.g. firmware/dev or firmware/latest), so search for it
+          BIN=$(find firmware -name 'NerdminerV2_factory.bin' | head -n1)
+          test -n "$BIN" || { echo "factory bin not found"; exit 1; }
+          cp "$BIN" nerdminer-mempool-tdisplay-s3.bin
           gh release delete latest --yes --cleanup-tag || true
           gh release create latest nerdminer-mempool-tdisplay-s3.bin \
             --target "$GITHUB_SHA" \
