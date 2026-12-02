@@ -526,7 +526,9 @@ void tDisplay_DoLedStuff(unsigned long frame)
 {
 }
 
-CyclicScreenFunction tDisplayCyclicScreens[] = {tDisplay_MyScreen, tDisplay_MempoolScreen, tDisplay_VsNetScreen, tDisplay_MinerScreen, tDisplay_ClockScreen, tDisplay_GlobalHashScreen, tDisplay_BTCprice};
+// custom: only our two screens rotate. Available too: tDisplay_MyScreen, tDisplay_MinerScreen,
+// tDisplay_ClockScreen, tDisplay_GlobalHashScreen, tDisplay_BTCprice (add them here to bring them back)
+CyclicScreenFunction tDisplayCyclicScreens[] = {tDisplay_MempoolScreen, tDisplay_VsNetScreen};
 
 DisplayDriver tDisplayDriver = {
     tDisplay_Init,
