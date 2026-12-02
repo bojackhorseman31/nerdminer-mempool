@@ -188,6 +188,49 @@ typedef struct {
   String currentTime;
 }vsnet_data;
 
+// custom "Pools" screen (mempool.space /mining)
+#define POOLS_TOP 8
+typedef struct { char name[16]; int blocks; } pool_entry;
+typedef struct {
+  pool_entry top[POOLS_TOP];
+  int nTop;
+  int otherBlocks;
+  int totalBlocks;
+  double hashrate1w;      // H/s, estimated over 1 week
+  String btcPrice, currentTime;
+}pools_data;
+
+// custom "Hashrate y dificultad" screen
+#define HR_MAX_POINTS 370
+#define DIFF_MAX_POINTS 40
+typedef struct {
+  float *hashrate;        // EH/s per day (points to static buffer)
+  int nHashrate;
+  uint32_t tsFirst, tsLast;
+  float *diff;            // T, per adjustment
+  uint32_t *diffTime;
+  int nDiff;
+  double hashrate1w;      // H/s
+  double difficulty;      // current
+  String btcPrice, currentTime;
+}hashchart_data;
+
+// custom "Lightning" screen
+#define LN_COUNTRIES 40
+typedef struct { char iso[3]; int count; } ln_country;
+typedef struct {
+  double capacityBTC;
+  long nodes, channels;
+  int avgFeeRate, avgBaseFee;   // ppm, msat
+  ln_country countries[LN_COUNTRIES];
+  int nCountries;
+  String btcPrice, currentTime;
+}lightning_data;
+
+pools_data getPoolsData(void);
+hashchart_data getHashChartData(void);
+lightning_data getLightningData(void);
+
 void setup_monitor(void);
 vsnet_data getVsNetData(unsigned long mElapsed);
 my_data getMyData(unsigned long mElapsed);

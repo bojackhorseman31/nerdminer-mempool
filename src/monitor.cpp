@@ -769,3 +769,184 @@ mempool_data getMempoolData(unsigned long mElapsed)
   data.currentTime = getTime();
   return data;
 }
+
+// ---------------------------------------------------------------------------
+// Custom "Pools", "Hashrate y dificultad" and "Lightning" screens (mempool.space)
+// ---------------------------------------------------------------------------
+static pools_data poolsCache = {};
+static unsigned long mPoolsUpdate = 0;
+
+static void updatePoolsData(void)
+{
+  if (mPoolsUpdate != 0 && millis() - mPoolsUpdate < 30UL * 60 * 1000) return;
+  if (WiFi.status() != WL_CONNECTED) return;
+  mPoolsUpdate = millis();
+
+  HTTPClient http;
+  http.setTimeout(10000);
+  http.useHTTP10(true);
+  if (http.begin("https://mempool.space/api/v1/mining/pools/1w")) {
+    if (http.GET() == HTTP_CODE_OK) {
+      StaticJsonDocument<256> filter;
+      filter["pools"][0]["name"] = true;
+      filter["pools"][0]["blockCount"] = true;
+      filter["blockCount"] = true;
+      filter["lastEstimatedHashrate1w"] = true;
+      DynamicJsonDocument doc(8192);
+      if (!deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter))) {
+        pools_data p = {};
+        p.totalBlocks = doc["blockCount"] | 0;
+        p.hashrate1w = doc["lastEstimatedHashrate1w"] | 0.0;
+        // collect, then keep the biggest POOLS_TOP (API is usually sorted, but don't rely on it)
+        for (JsonObject o : doc["pools"].as<JsonArray>()) {
+          int b = o["blockCount"] | 0;
+          const char *nm = o["name"] | "?";
+          int pos = p.nTop;
+          if (p.nTop < POOLS_TOP) p.nTop++;
+          else if (b <= p.top[POOLS_TOP - 1].blocks) { p.otherBlocks += b; continue; }
+          else { p.otherBlocks += p.top[POOLS_TOP - 1].blocks; pos = POOLS_TOP - 1; }
+          while (pos > 0 && p.top[pos - 1].blocks < b) { p.top[pos] = p.top[pos - 1]; pos--; }
+          strlcpy(p.top[pos].name, nm, sizeof(p.top[pos].name));
+          p.top[pos].blocks = b;
+        }
+        poolsCache = p;
+      }
+    }
+    http.end();
+  }
+}
+
+pools_data getPoolsData(void)
+{
+  updatePoolsData();
+  pools_data d = poolsCache;
+  d.btcPrice = getBTCprice();
+  d.currentTime = getTime();
+  return d;
+}
+
+static float hrBuf[HR_MAX_POINTS];
+static float diffBuf[DIFF_MAX_POINTS];
+static uint32_t diffTimeBuf[DIFF_MAX_POINTS];
+static hashchart_data hcCache = {};
+static unsigned long mHashChartUpdate = 0;
+
+static void updateHashChartData(void)
+{
+  if (mHashChartUpdate != 0 && millis() - mHashChartUpdate < 60UL * 60 * 1000) return;
+  if (WiFi.status() != WL_CONNECTED) return;
+  mHashChartUpdate = millis();
+
+  HTTPClient http;
+  http.setTimeout(15000);
+  http.useHTTP10(true);
+  if (http.begin("https://mempool.space/api/v1/mining/hashrate/1y")) {
+    if (http.GET() == HTTP_CODE_OK) {
+      StaticJsonDocument<256> filter;
+      filter["hashrates"][0]["timestamp"] = true;
+      filter["hashrates"][0]["avgHashrate"] = true;
+      filter["difficulty"][0]["time"] = true;
+      filter["difficulty"][0]["difficulty"] = true;
+      filter["currentDifficulty"] = true;
+      DynamicJsonDocument doc(32768); // ~365 points; goes to PSRAM on the T-Display S3
+      if (!deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter))) {
+        int n = 0;
+        for (JsonObject o : doc["hashrates"].as<JsonArray>()) {
+          if (n >= HR_MAX_POINTS) break;
+          uint32_t ts = o["timestamp"] | 0UL;
+          if (n == 0) hcCache.tsFirst = ts;
+          hcCache.tsLast = ts;
+          hrBuf[n++] = (float)(o["avgHashrate"].as<double>() / 1e18); // EH/s
+        }
+        hcCache.nHashrate = n;
+        int m = 0;
+        for (JsonObject o : doc["difficulty"].as<JsonArray>()) {
+          if (m >= DIFF_MAX_POINTS) break;
+          diffTimeBuf[m] = o["time"] | 0UL;
+          diffBuf[m++] = (float)(o["difficulty"].as<double>() / 1e12); // T
+        }
+        hcCache.nDiff = m;
+        hcCache.difficulty = doc["currentDifficulty"] | 0.0;
+      }
+    }
+    http.end();
+  }
+}
+
+hashchart_data getHashChartData(void)
+{
+  updateHashChartData();
+  updatePoolsData(); // for the 1-week hashrate figure
+  hashchart_data d = hcCache;
+  d.hashrate = hrBuf;
+  d.diff = diffBuf;
+  d.diffTime = diffTimeBuf;
+  d.hashrate1w = poolsCache.hashrate1w;
+  if (d.difficulty <= 0) d.difficulty = gData.difficultyNum;
+  d.btcPrice = getBTCprice();
+  d.currentTime = getTime();
+  return d;
+}
+
+static lightning_data lnCache = {};
+static unsigned long mLightningUpdate = 0;
+
+static void updateLightningData(void)
+{
+  if (mLightningUpdate != 0 && millis() - mLightningUpdate < 60UL * 60 * 1000) return;
+  if (WiFi.status() != WL_CONNECTED) return;
+  mLightningUpdate = millis();
+
+  HTTPClient http;
+  http.setTimeout(10000);
+  http.useHTTP10(true);
+  if (http.begin("https://mempool.space/api/v1/lightning/statistics/latest")) {
+    if (http.GET() == HTTP_CODE_OK) {
+      StaticJsonDocument<1024> doc;
+      if (!deserializeJson(doc, http.getStream())) {
+        JsonObject l = doc["latest"];
+        lnCache.capacityBTC = (l["total_capacity"] | 0.0) / 1e8;
+        lnCache.nodes = l["node_count"] | 0L;
+        lnCache.channels = l["channel_count"] | 0L;
+        lnCache.avgFeeRate = l["avg_fee_rate"] | 0;
+        lnCache.avgBaseFee = l["avg_base_fee_mtokens"] | 0;
+      }
+    }
+    http.end();
+  }
+  if (http.begin("https://mempool.space/api/v1/lightning/nodes/countries")) {
+    if (http.GET() == HTTP_CODE_OK) {
+      StaticJsonDocument<128> filter;
+      filter[0]["iso"] = true;
+      filter[0]["count"] = true;
+      DynamicJsonDocument doc(8192);
+      if (!deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter))) {
+        // keep the LN_COUNTRIES countries with most nodes, sorted desc
+        int n = 0;
+        for (JsonObject o : doc.as<JsonArray>()) {
+          const char *iso = o["iso"] | "";
+          int c = o["count"] | 0;
+          if (strlen(iso) != 2) continue;
+          int pos = n;
+          if (n < LN_COUNTRIES) n++;
+          else if (c <= lnCache.countries[LN_COUNTRIES - 1].count) continue;
+          else pos = LN_COUNTRIES - 1;
+          while (pos > 0 && lnCache.countries[pos - 1].count < c) { lnCache.countries[pos] = lnCache.countries[pos - 1]; pos--; }
+          strlcpy(lnCache.countries[pos].iso, iso, 3);
+          lnCache.countries[pos].count = c;
+        }
+        lnCache.nCountries = n;
+      }
+    }
+    http.end();
+  }
+}
+
+lightning_data getLightningData(void)
+{
+  updateLightningData();
+  lightning_data d = lnCache;
+  d.btcPrice = getBTCprice();
+  d.currentTime = getTime();
+  return d;
+}

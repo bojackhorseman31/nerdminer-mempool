@@ -10,6 +10,9 @@
 #include "monitor.h"
 #include "OpenFontRender.h"
 #include "rotation.h"
+#include "worldmap.h"
+#include "utils.h"
+#include <time.h>
 
 #define WIDTH 340
 #define HEIGHT 170
@@ -505,6 +508,330 @@ void tDisplay_VsNetScreen(unsigned long mElapsed)
   background.pushSprite(0, 0);
 }
 
+// ---------------------------------------------------------------------------
+// Shared helpers for the mempool.space style screens
+// ---------------------------------------------------------------------------
+static String fmtThousands(long v)
+{
+  String raw = String(v < 0 ? -v : v), out = "";
+  int len = raw.length();
+  for (int i = 0; i < len; i++) {
+    out += raw[i];
+    int left = len - 1 - i;
+    if (left > 0 && left % 3 == 0) out += '.';
+  }
+  return v < 0 ? "-" + out : out;
+}
+
+static String fmtHashrateShort(double hs)
+{
+  if (hs <= 0) return "--";
+  const char *units[] = {"H/s", "KH/s", "MH/s", "GH/s", "TH/s", "PH/s", "EH/s", "ZH/s"};
+  int u = 0;
+  while (hs >= 1000.0 && u < 7) { hs /= 1000.0; u++; }
+  return String(hs, hs < 10 ? 2 : (hs < 100 ? 1 : 0)) + " " + units[u];
+}
+
+// ---------------------------------------------------------------------------
+// Custom screen: "Pools" (mempool.space /mining pie chart, last week)
+// ---------------------------------------------------------------------------
+static const uint32_t POOL_COLORS[POOLS_TOP] = {0xC42858, 0x8E2BA8, 0x5B37B0, 0x3E4AA8, 0x3A7BD5, 0x3C9BE0, 0x3AA8C4, 0x2F8A78};
+#define POOL_OTHER_COLOR 0x4C9E45
+
+void tDisplay_PoolsScreen(unsigned long mElapsed)
+{
+  pools_data data = getPoolsData();
+
+  background.fillSprite(MP_BG);
+  drawMempoolHeader(data.btcPrice, data.currentTime);
+
+  const int cx = 72, cy = 96, rOut = 64, rIn = 30;
+  int total = data.totalBlocks > 0 ? data.totalBlocks : 1;
+
+  if (data.nTop == 0) {
+    background.setFreeFont(FSS9);
+    background.setTextColor(MP_DIM);
+    background.setTextDatum(MC_DATUM);
+    background.drawString("Cargando pools...", 160, 95, GFXFF);
+    background.pushSprite(0, 0);
+    return;
+  }
+
+  // Donut: start at 12 o'clock (180 deg in TFT_eSPI), clockwise
+  float acc = 0;
+  for (int i = 0; i <= data.nTop; i++) {
+    int blocks = (i < data.nTop) ? data.top[i].blocks : data.otherBlocks;
+    if (blocks <= 0) continue;
+    uint16_t col = (i < data.nTop) ? rgb565(POOL_COLORS[i]) : rgb565(POOL_OTHER_COLOR);
+    float span = 360.0f * blocks / total;
+    uint32_t a0 = ((uint32_t)(180 + acc + 0.5f)) % 360;
+    uint32_t a1 = ((uint32_t)(180 + acc + span + 0.5f)) % 360;
+    if (a0 != a1) background.drawArc(cx, cy, rOut, rIn, a0, a1, col, MP_BG, false);
+    acc += span;
+  }
+
+  // Centre: block count of the week
+  background.setTextDatum(MC_DATUM);
+  background.setTextColor(MP_TEXT);
+  background.setTextFont(2);
+  background.drawString(String(data.totalBlocks).c_str(), cx, cy - 4, 2);
+  background.setTextFont(1);
+  background.setTextColor(MP_DIM);
+  background.drawString("bloques", cx, cy + 9, 1);
+
+  // Legend
+  int rows = data.nTop + (data.otherBlocks > 0 ? 1 : 0);
+  int rowH = rows > 0 ? min(16, 146 / rows) : 16;
+  for (int i = 0; i < rows; i++) {
+    int y = 24 + i * rowH;
+    bool other = (i >= data.nTop);
+    int blocks = other ? data.otherBlocks : data.top[i].blocks;
+    uint16_t col = other ? rgb565(POOL_OTHER_COLOR) : rgb565(POOL_COLORS[i]);
+    background.fillRoundRect(148, y + 4, 8, 8, 2, col);
+    background.setTextFont(2);
+    background.setTextDatum(TL_DATUM);
+    background.setTextColor(0xCE79);
+    background.drawString(other ? "Otros" : data.top[i].name, 161, y, 2);
+    background.setTextDatum(TR_DATUM);
+    background.setTextColor(MP_DIM);
+    background.drawString(String(blocks).c_str(), 282, y, 2);
+    background.setTextColor(MP_TEXT);
+    background.drawString((String((100.0f * blocks) / total, 0) + "%").c_str(), 316, y, 2);
+  }
+
+  background.pushSprite(0, 0);
+}
+
+// ---------------------------------------------------------------------------
+// Custom screen: "Hashrate y dificultad" (1 year chart)
+// ---------------------------------------------------------------------------
+static uint16_t hashrateGradient(float t) // 0 = low (green) .. 1 = high (orange)
+{
+  if (t < 0) t = 0;
+  if (t > 1) t = 1;
+  uint8_t r, g, b;
+  if (t < 0.5f) { float k = t / 0.5f; r = 124 + k * (253 - 124); g = 179 + k * (216 - 179); b = 66 + k * (53 - 66); }
+  else { float k = (t - 0.5f) / 0.5f; r = 253 + k * (251 - 253); g = 216 + k * (140 - 216); b = 53 + k * (0 - 53); }
+  return background.color565(r, g, b);
+}
+
+void tDisplay_HashrateScreen(unsigned long mElapsed)
+{
+  hashchart_data data = getHashChartData();
+
+  background.fillSprite(MP_BG);
+  drawMempoolHeader(data.btcPrice, data.currentTime);
+
+  // Big numbers
+  background.setTextDatum(TC_DATUM);
+  background.setTextFont(2);
+  background.setTextColor(MP_BLUE);
+  background.drawString("Hashrate (1 sem)", 80, 21, 2);
+  background.drawString("Dificultad", 240, 21, 2);
+  char buf[16] = {0};
+  suffix_string(data.difficulty, buf, 16, 0);
+  background.setFreeFont(FSSB12);
+  background.setTextColor(MP_TEXT);
+  background.drawString(fmtHashrateShort(data.hashrate1w).c_str(), 80, 37, GFXFF);
+  background.drawString(data.difficulty > 0 ? buf : "--", 240, 37, GFXFF);
+
+  const int x0 = 34, x1 = 284, y0 = 66, y1 = 152; // plot area
+  if (data.nHashrate < 2 || data.tsLast <= data.tsFirst) {
+    background.setFreeFont(FSS9);
+    background.setTextColor(MP_DIM);
+    background.setTextDatum(MC_DATUM);
+    background.drawString("Cargando grafica...", 160, 110, GFXFF);
+    background.pushSprite(0, 0);
+    return;
+  }
+
+  // Scales
+  float hMin = 1e30, hMax = 0;
+  for (int i = 0; i < data.nHashrate; i++) { hMin = min(hMin, data.hashrate[i]); hMax = max(hMax, data.hashrate[i]); }
+  float dMin = 1e30, dMax = 0;
+  for (int i = 0; i < data.nDiff; i++) { dMin = min(dMin, data.diff[i]); dMax = max(dMax, data.diff[i]); }
+  if (data.nDiff == 0) { dMin = 0; dMax = 1; }
+  float hPad = (hMax - hMin) * 0.05f + 1, dPad = (dMax - dMin) * 0.08f + 0.5f;
+  hMin -= hPad; hMax += hPad; dMin -= dPad; dMax += dPad;
+  float tSpan = (float)(data.tsLast - data.tsFirst);
+  auto xOfT = [&](uint32_t t) { return x0 + (int)((x1 - x0) * ((float)((int64_t)t - (int64_t)data.tsFirst) / tSpan)); };
+  auto yOfH = [&](float h) { return y1 - (int)((y1 - y0) * (h - hMin) / (hMax - hMin)); };
+  auto yOfD = [&](float d) { return y1 - (int)((y1 - y0) * (d - dMin) / (dMax - dMin)); };
+
+  // Grid + axis labels (3 lines)
+  background.setTextFont(1);
+  for (int g = 0; g < 3; g++) {
+    float f = (g + 0.5f) / 3.0f;
+    int y = y1 - (int)((y1 - y0) * f);
+    for (int x = x0; x < x1; x += 4) background.drawPixel(x, y, 0x31A6);
+    float h = hMin + f * (hMax - hMin);
+    float d = dMin + f * (dMax - dMin);
+    background.setTextColor(MP_DIM);
+    background.setTextDatum(MR_DATUM);
+    background.drawString((h >= 1000 ? String(h / 1000.0f, 2) + "Z" : String((int)h) + "E").c_str(), x0 - 3, y, 1);
+    background.setTextDatum(ML_DATUM);
+    background.drawString((String((int)(d + 0.5f)) + "T").c_str(), x1 + 4, y, 1);
+  }
+  background.drawFastHLine(x0, y1 + 1, x1 - x0, 0x4228);
+
+  // Month labels: every 2 months, like mempool.space
+  static const char *MONTHS[] = {"Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"};
+  time_t t0 = data.tsFirst;
+  struct tm tmv;
+  gmtime_r(&t0, &tmv);
+  int year = tmv.tm_year + 1900, month = tmv.tm_mon + 1; // first month boundary after start
+  if (month > 11) { month = 0; year++; }
+  for (int k = 0; k < 14; k++) {
+    struct tm mb = {};
+    mb.tm_year = year - 1900; mb.tm_mon = month; mb.tm_mday = 1;
+    time_t mt = mktime(&mb); // TZ on the device is UTC unless configured otherwise
+    if ((uint32_t)mt > data.tsLast) break;
+    if (month % 2 == 0) {
+      int x = xOfT((uint32_t)mt);
+      background.drawFastVLine(x, y1 + 1, 3, 0x4228);
+      background.setTextDatum(TC_DATUM);
+      background.setTextColor(MP_DIM);
+      background.drawString(month == 0 ? String(year).c_str() : MONTHS[month], x, y1 + 6, 1);
+    }
+    month++;
+    if (month > 11) { month = 0; year++; }
+  }
+
+  // Raw daily hashrate (thin, dim)
+  int px = -1, py = -1;
+  for (int i = 0; i < data.nHashrate; i++) {
+    int x = x0 + (x1 - x0) * i / (data.nHashrate - 1);
+    int y = yOfH(data.hashrate[i]);
+    if (px >= 0) background.drawLine(px, py, x, y, 0x6B20);
+    px = x; py = y;
+  }
+
+  // Difficulty: step line
+  if (data.nDiff > 0) {
+    uint16_t pink = 0xE8EC;
+    int prevY = yOfD(data.diff[0]);
+    int prevX = max(x0, xOfT(data.diffTime[0]));
+    if (data.diffTime[0] > data.tsFirst) background.drawFastHLine(x0, prevY, prevX - x0, pink); // extend to the left
+    for (int i = 1; i < data.nDiff; i++) {
+      int x = constrain(xOfT(data.diffTime[i]), x0, x1);
+      int y = yOfD(data.diff[i]);
+      background.drawFastHLine(prevX, prevY, x - prevX + 1, pink);
+      background.drawFastHLine(prevX, prevY + 1, x - prevX + 1, pink);
+      background.drawFastVLine(x, min(prevY, y), abs(y - prevY) + 2, pink);
+      prevX = x; prevY = y;
+    }
+    background.drawFastHLine(prevX, prevY, x1 - prevX, pink);
+    background.drawFastHLine(prevX, prevY + 1, x1 - prevX, pink);
+  }
+
+  // Moving average (14 days), coloured by level, 2 px thick
+  const int MA = 14;
+  px = -1; py = -1;
+  float sum = 0;
+  for (int i = 0; i < data.nHashrate; i++) {
+    sum += data.hashrate[i];
+    if (i >= MA) sum -= data.hashrate[i - MA];
+    int nAvg = min(i + 1, MA);
+    float avg = sum / nAvg;
+    int x = x0 + (x1 - x0) * i / (data.nHashrate - 1);
+    int y = yOfH(avg);
+    if (px >= 0) {
+      uint16_t c = hashrateGradient((avg - hMin) / (hMax - hMin));
+      background.drawLine(px, py, x, y, c);
+      background.drawLine(px, py - 1, x, y - 1, c);
+    }
+    px = x; py = y;
+  }
+
+  background.pushSprite(0, 0);
+}
+
+// ---------------------------------------------------------------------------
+// Custom screen: "Lightning" (node map + network stats)
+// ---------------------------------------------------------------------------
+static bool countryPos(const char *iso, int &x, int &y)
+{
+  const int mx = 16, my = 21;          // map origin
+  const float sx = 288.0f / 360.0f;    // px per degree lon
+  const float sy = 102.0f / (WMAP_LAT_TOP - WMAP_LAT_BOTTOM);
+  for (int i = 0; i < COUNTRY_POS_COUNT; i++) {
+    country_pos c;
+    memcpy_P(&c, &COUNTRY_POS[i], sizeof(c));
+    if (c.iso[0] == iso[0] && c.iso[1] == iso[1]) {
+      x = mx + (int)((c.lon + 180) * sx);
+      y = my + (int)((WMAP_LAT_TOP - c.lat) * sy);
+      return true;
+    }
+  }
+  return false;
+}
+
+void tDisplay_LightningScreen(unsigned long mElapsed)
+{
+  lightning_data data = getLightningData();
+
+  background.fillSprite(TFT_BLACK);
+
+  // Dotted world map (3 px grid)
+  const int mx = 16, my = 21;
+  for (int r = 0; r < WMAP_ROWS; r++)
+    for (int c = 0; c < WMAP_COLS; c++) {
+      int bit = r * WMAP_COLS + c;
+      if (pgm_read_byte(&WORLD_DOTS[bit >> 3]) & (0x80 >> (bit & 7)))
+        background.fillRect(mx + c * 3, my + r * 3, 2, 2, 0x2124);
+    }
+
+  // Connections: every country to the 5 biggest hubs, faint blue
+  int hubs = min(5, data.nCountries);
+  int hx[5], hy[5];
+  bool hok[5];
+  for (int h = 0; h < hubs; h++) hok[h] = countryPos(data.countries[h].iso, hx[h], hy[h]);
+  for (int i = 0; i < data.nCountries; i++) {
+    int x, y;
+    if (!countryPos(data.countries[i].iso, x, y)) continue;
+    int links = (i < 12) ? hubs : 2;
+    for (int h = 0; h < links; h++) {
+      if (h == i || !hok[h]) continue;
+      uint8_t alpha = (i < 12) ? 70 : 40;
+      background.drawLine(x, y, hx[h], hy[h], background.alphaBlend(alpha, 0x7DFF, TFT_BLACK));
+    }
+  }
+  // Nodes: glow + white core, size by node count
+  for (int i = data.nCountries - 1; i >= 0; i--) {
+    int x, y;
+    if (!countryPos(data.countries[i].iso, x, y)) continue;
+    int r = 1 + (int)(sqrtf((float)data.countries[i].count) / 14.0f);
+    background.fillCircle(x, y, r + 2, background.alphaBlend(60, 0x7DFF, TFT_BLACK));
+    background.fillCircle(x, y, r, TFT_WHITE);
+  }
+
+  drawMempoolHeader(data.btcPrice, data.currentTime);
+
+  // Stats row
+  const char *labels[4] = {"Capacidad", "Nodos", "Canales", "Tasa media"};
+  String values[4] = {fmtThousands((long)(data.capacityBTC + 0.5)), fmtThousands(data.nodes),
+                      fmtThousands(data.channels), String(data.avgFeeRate)};
+  const char *units[4] = {"BTC", "", "", "ppm"};
+  background.fillRect(0, 126, 320, 44, MP_BG);
+  for (int i = 0; i < 4; i++) {
+    int cx = 40 + i * 80;
+    background.setTextDatum(TC_DATUM);
+    background.setTextFont(2);
+    background.setTextColor(MP_BLUE);
+    background.drawString(labels[i], cx, 128, 2);
+    background.setFreeFont(FSSB9);
+    background.setTextColor(MP_TEXT);
+    background.drawString(data.nodes > 0 ? values[i].c_str() : "--", cx, 145, GFXFF);
+    if (units[i][0]) {
+      background.setTextFont(1);
+      background.setTextColor(MP_DIM);
+      background.drawString(units[i], cx, 162, 1);
+    }
+  }
+
+  background.pushSprite(0, 0);
+}
+
 void tDisplay_LoadingScreen(void)
 {
   tft.fillScreen(TFT_BLACK);
@@ -528,7 +855,8 @@ void tDisplay_DoLedStuff(unsigned long frame)
 
 // custom: only our two screens rotate. Available too: tDisplay_MyScreen, tDisplay_MinerScreen,
 // tDisplay_ClockScreen, tDisplay_GlobalHashScreen, tDisplay_BTCprice (add them here to bring them back)
-CyclicScreenFunction tDisplayCyclicScreens[] = {tDisplay_MempoolScreen, tDisplay_VsNetScreen};
+CyclicScreenFunction tDisplayCyclicScreens[] = {tDisplay_MempoolScreen, tDisplay_PoolsScreen, tDisplay_HashrateScreen,
+                                                tDisplay_LightningScreen, tDisplay_VsNetScreen};
 
 DisplayDriver tDisplayDriver = {
     tDisplay_Init,
