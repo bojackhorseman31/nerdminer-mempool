@@ -6,11 +6,20 @@ A fork of [BitMaker-hub/NerdMiner_v2](https://github.com/BitMaker-hub/NerdMiner_
 
 Screens rotate automatically every 20 s (the top button jumps to the next one). All of them share the same header: BTC price and local time.
 
-| | |
-|---|---|
-| ![Mempool](docs/screens/1-mempool.png) **1. Mempool** – pending blocks (coloured by fee rate) and recently mined blocks, plus your hashrate and best share vs the network | ![Pools](docs/screens/2-pools.png) **2. Pools** – blocks found per mining pool over the last week |
-| ![Hashrate](docs/screens/3-hashrate.png) **3. Hashrate & difficulty** – 1-year chart (14-day moving average + difficulty steps) | ![Lightning](docs/screens/4-lightning.png) **4. Lightning** – nodes per country, capacity, nodes, channels and average fee rate |
-| ![Summary](docs/screens/5-summary.png) **5. You vs the network** – summary: your share of the network, block odds, expected time to a block, next difficulty adjustment… | |
+<table>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/screens/1-mempool.png" width="100%" alt="1. Mempool"><br><b>1. Mempool</b> – pending blocks (coloured by fee rate) and recently mined blocks, plus your hashrate and best share vs the network</td>
+    <td width="50%" valign="top"><img src="docs/screens/2-pools.png" width="100%" alt="2. Pools"><br><b>2. Pools</b> – blocks found per mining pool over the last week</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/screens/3-hashrate.png" width="100%" alt="3. Hashrate &amp; difficulty"><br><b>3. Hashrate &amp; difficulty</b> – 1-year chart (14-day moving average + difficulty steps)</td>
+    <td width="50%" valign="top"><img src="docs/screens/4-lightning.png" width="100%" alt="4. Lightning"><br><b>4. Lightning</b> – nodes per country, capacity, nodes, channels and average fee rate</td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top"><img src="docs/screens/5-summary.png" width="100%" alt="5. You vs the network"><br><b>5. You vs the network</b> – summary: your share of the network, block odds, expected time to a block, next difficulty adjustment…</td>
+    <td width="50%"></td>
+  </tr>
+</table>
 
 *Previews rendered with sample data; the device shows live data from the public mempool.space API.*
 

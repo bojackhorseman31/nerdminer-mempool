@@ -26,6 +26,8 @@ jobs:
           python-version: '3.11'
       - name: Install PlatformIO
         run: pip install --upgrade platformio
+      - name: Ignore the rolling "latest" release tag for the firmware version
+        run: git tag -d latest || true
       - name: Build (LilyGO T-Display S3)
         run: pio run -e NerdminerV2
       - name: List firmware
