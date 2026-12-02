@@ -818,14 +818,14 @@ void tDisplay_LightningScreen(unsigned long mElapsed)
     background.setTextDatum(TC_DATUM);
     background.setTextFont(2);
     background.setTextColor(MP_BLUE);
-    background.drawString(labels[i], cx, 128, 2);
+    background.drawString(labels[i], cx, 127, 2);
     background.setFreeFont(FSSB9);
     background.setTextColor(MP_TEXT);
-    background.drawString(data.nodes > 0 ? values[i].c_str() : "--", cx, 145, GFXFF);
+    background.drawString(data.nodes > 0 ? values[i].c_str() : "--", cx, 142, GFXFF);
     if (units[i][0]) {
       background.setTextFont(1);
       background.setTextColor(MP_DIM);
-      background.drawString(units[i], cx, 162, 1);
+      background.drawString(units[i], cx, 160, 1);
     }
   }
 
