@@ -134,8 +134,41 @@ typedef struct {          // custom "Mi minero" screen
   String timeMining;
 }my_data;
 
+// custom "Mempool" screen (mempool.space style)
+#define MEMPOOL_BLOCKS_SHOWN 3
+#define getMempoolBlocksAPI "https://mempool.space/api/v1/fees/mempool-blocks"
+#define getRecentBlocksAPI  "https://mempool.space/api/v1/blocks"
+#define getRecommendedFeesAPI "https://mempool.space/api/v1/fees/recommended"
+#define UPDATE_MEMPOOL_sec 60
+
+typedef struct {
+  float medianFee;   // sat/vB
+  float feeLow;
+  float feeHigh;
+  int nTx;
+}pending_block;
+
+typedef struct {
+  long height;
+  float medianFee;
+  int txCount;
+  unsigned long timestamp; // unix UTC
+}mined_block;
+
+typedef struct {
+  pending_block pending[MEMPOOL_BLOCKS_SHOWN]; // [0] = next block
+  mined_block mined[MEMPOOL_BLOCKS_SHOWN];     // [0] = latest block
+  int nPending;
+  int nMined;
+  int totalPendingBlocks;  // how many projected blocks mempool.space returns
+  float feeEconomy, feeLow, feeMedium, feeHigh;
+  unsigned long nowUtc;    // 0 if NTP not synced
+  String currentTime;
+}mempool_data;
+
 void setup_monitor(void);
 my_data getMyData(unsigned long mElapsed);
+mempool_data getMempoolData(unsigned long mElapsed);
 
 mining_data getMiningData(unsigned long mElapsed);
 clock_data getClockData(unsigned long mElapsed);

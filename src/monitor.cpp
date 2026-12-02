@@ -572,3 +572,98 @@ my_data getMyData(unsigned long mElapsed)
   data.currentTime = getTime();
   return data;
 }
+
+// ---------------------------------------------------------------------------
+// Custom "Mempool" screen data (mempool.space API)
+// ---------------------------------------------------------------------------
+static mempool_data mpData = {};
+static unsigned long mMempoolUpdate = 0;
+
+static void updateMempoolData(void)
+{
+  if (mMempoolUpdate != 0 && millis() - mMempoolUpdate < UPDATE_MEMPOOL_sec * 1000UL) return;
+  if (WiFi.status() != WL_CONNECTED) return;
+  mMempoolUpdate = millis();
+
+  HTTPClient http;
+  http.setTimeout(10000);
+  http.useHTTP10(true); // plain (non-chunked) body so we can parse the stream directly
+
+  // 1) Projected (pending) blocks
+  if (http.begin(getMempoolBlocksAPI)) {
+    if (http.GET() == HTTP_CODE_OK) {
+      StaticJsonDocument<256> filter;
+      filter[0]["nTx"] = true;
+      filter[0]["medianFee"] = true;
+      filter[0]["feeRange"] = true;
+      DynamicJsonDocument doc(6144);
+      if (!deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter))) {
+        JsonArray arr = doc.as<JsonArray>();
+        mpData.totalPendingBlocks = arr.size();
+        int n = 0;
+        for (JsonObject b : arr) {
+          if (n >= MEMPOOL_BLOCKS_SHOWN) break;
+          JsonArray range = b["feeRange"].as<JsonArray>();
+          mpData.pending[n].nTx = b["nTx"] | 0;
+          mpData.pending[n].medianFee = b["medianFee"] | 0.0f;
+          mpData.pending[n].feeLow = range.size() ? range[0].as<float>() : 0.0f;
+          mpData.pending[n].feeHigh = range.size() ? range[range.size() - 1].as<float>() : 0.0f;
+          n++;
+        }
+        mpData.nPending = n;
+      }
+    }
+    http.end();
+  }
+
+  // 2) Latest mined blocks (payload is big: filter hard)
+  if (http.begin(getRecentBlocksAPI)) {
+    if (http.GET() == HTTP_CODE_OK) {
+      StaticJsonDocument<256> filter;
+      filter[0]["height"] = true;
+      filter[0]["timestamp"] = true;
+      filter[0]["tx_count"] = true;
+      filter[0]["extras"]["medianFee"] = true;
+      DynamicJsonDocument doc(4096);
+      if (!deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter))) {
+        int n = 0;
+        for (JsonObject b : doc.as<JsonArray>()) {
+          if (n >= MEMPOOL_BLOCKS_SHOWN) break;
+          mpData.mined[n].height = b["height"] | 0L;
+          mpData.mined[n].timestamp = b["timestamp"] | 0UL;
+          mpData.mined[n].txCount = b["tx_count"] | 0;
+          mpData.mined[n].medianFee = b["extras"]["medianFee"] | 0.0f;
+          n++;
+        }
+        mpData.nMined = n;
+      }
+    }
+    http.end();
+  }
+
+  // 3) Recommended fees
+  if (http.begin(getRecommendedFeesAPI)) {
+    if (http.GET() == HTTP_CODE_OK) {
+      StaticJsonDocument<256> doc;
+      if (!deserializeJson(doc, http.getStream())) {
+        mpData.feeEconomy = doc["economyFee"] | 0.0f;
+        mpData.feeLow     = doc["hourFee"] | 0.0f;
+        mpData.feeMedium  = doc["halfHourFee"] | 0.0f;
+        mpData.feeHigh    = doc["fastestFee"] | 0.0f;
+      }
+    }
+    http.end();
+  }
+}
+
+mempool_data getMempoolData(unsigned long mElapsed)
+{
+  updateMempoolData();
+  mempool_data data = mpData;
+
+  unsigned long epoch = timeClient.getEpochTime();          // local time
+  long offset = 3600L * Settings.Timezone;
+  data.nowUtc = (epoch > 1700000000UL) ? (unsigned long)(epoch - offset) : 0;
+  data.currentTime = getTime();
+  return data;
+}

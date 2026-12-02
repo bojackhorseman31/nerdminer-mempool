@@ -314,6 +314,144 @@ void tDisplay_MyScreen(unsigned long mElapsed)
   background.pushSprite(0, 0);
 }
 
+// ---------------------------------------------------------------------------
+// Custom screen: "Mempool" (mempool.space style)
+// ---------------------------------------------------------------------------
+#define MP_BG      0x1083   // #11131f
+#define MP_TEXT    TFT_WHITE
+#define MP_DIM     0x8C71   // grey
+#define MP_BLUE    0x4C1F   // block height label
+#define MP_FEEBOX  0x2126
+
+static uint16_t rgb565(uint32_t rgb) {
+  return ((rgb >> 8) & 0xF800) | ((rgb >> 5) & 0x07E0) | ((rgb >> 3) & 0x001F);
+}
+
+// mempool.space fee colour scale (green = cheap -> purple = expensive)
+static uint16_t feeColor(float fee) {
+  static const float levels[] = {1,2,3,4,5,6,8,10,12,15,20,30,40,50,60,70,80,90,100,125,150,175,200,250,300,350,400,500,600,700,800,900,1000,1200,1400,1600,1800,2000};
+  static const uint32_t colors[] = {0x557d00,0x5d7d01,0x637d02,0x6d7d04,0x757d05,0x7d7d06,0x867d08,0x8c7d09,0x957d0b,0x9b7d0c,0xa67d0e,0xaa7d0f,0xb27d10,0xbb7d11,0xbf7d12,0xbf7815,0xbf7319,0xbe6c1e,0xbe6820,0xbd6125,0xbd5c28,0xbc552d,0xbc4f30,0xbc4a34,0xbb4339,0xbb3d3c,0xbb373f,0xba3243,0xb92b48,0xb9254b,0xb8214d,0xb71d4f,0xb61951,0xb41453,0xb30e55,0xb10857,0xb00259,0xae005b};
+  int i = 0;
+  while (i < (int)(sizeof(levels) / sizeof(levels[0])) - 1 && fee >= levels[i + 1]) i++;
+  return rgb565(colors[i]);
+}
+
+static String fmtFee(float fee) {
+  if (fee <= 0) return "-";
+  if (fee < 10) return String(fee, 1);
+  return String((int)(fee + 0.5f));
+}
+
+static String fmtMinutes(long mins) {
+  if (mins < 60) return String(mins) + "m";
+  return String(mins / 60) + "h" + (mins % 60 < 10 ? "0" : "") + String(mins % 60);
+}
+
+// One "cube" like mempool.space: front face + top + right side for 3D look
+static void drawBlock(int x, int y, int w, int h, uint16_t front, uint16_t top, uint16_t side,
+                      const String &fee, const String &range, const String &txs, const String &when)
+{
+  const int d = 5; // depth
+  background.fillTriangle(x, y, x + d, y - d, x + w + d, y - d, top);
+  background.fillTriangle(x, y, x + w, y, x + w + d, y - d, top);
+  background.fillTriangle(x + w, y, x + w + d, y - d, x + w + d, y + h - d, side);
+  background.fillTriangle(x + w, y, x + w, y + h, x + w + d, y + h - d, side);
+  background.fillRect(x, y, w, h, front);
+
+  int cx = x + w / 2;
+  background.setTextColor(MP_TEXT);
+  background.setTextDatum(TC_DATUM);
+  background.setFreeFont(FSSB9);
+  background.drawString(("~" + fee).c_str(), cx, y + 3, GFXFF);
+  background.setTextFont(1);
+  background.drawString("sat/vB", cx, y + 21, 1);
+  background.setTextColor(0xE71C);
+  background.drawString(range.c_str(), cx, y + 31, 1);
+  background.drawString(txs.c_str(), cx, y + 41, 1);
+  background.setTextColor(MP_TEXT);
+  background.drawString(when.c_str(), cx, y + 53, 1);
+}
+
+void tDisplay_MempoolScreen(unsigned long mElapsed)
+{
+  mempool_data data = getMempoolData(mElapsed);
+
+  background.fillSprite(MP_BG);
+
+  // Header
+  background.setFreeFont(FSSB9);
+  background.setTextColor(MP_TEXT);
+  background.setTextDatum(TL_DATUM);
+  background.drawString("mempool", 6, 2, GFXFF);
+  background.setTextDatum(TR_DATUM);
+  background.drawString(data.currentTime.c_str(), 314, 2, GFXFF);
+
+  const int bw = 46, bh = 64, by = 40, gap = 6;
+  const int sepX = 160;
+
+  // Pending blocks: next block closest to the separator
+  for (int i = 0; i < data.nPending; i++) {
+    pending_block &b = data.pending[i];
+    int x = sepX - 4 - bw - 5 - i * (bw + gap);
+    uint16_t c = feeColor(b.medianFee);
+    String range = fmtFee(b.feeLow) + "-" + fmtFee(b.feeHigh);
+    String txs = String(b.nTx) + " tx";
+    String when;
+    if (i == MEMPOOL_BLOCKS_SHOWN - 1 && data.totalPendingBlocks > MEMPOOL_BLOCKS_SHOWN)
+      when = "+" + String(data.totalPendingBlocks - i - 1) + " blq";
+    else
+      when = "en ~" + fmtMinutes((i + 1) * 10);
+    drawBlock(x, by, bw, bh, c, background.alphaBlend(70, TFT_WHITE, c), background.alphaBlend(90, TFT_BLACK, c),
+              fmtFee(b.medianFee), range, txs, when);
+  }
+
+  // Separator (dashed)
+  for (int y = 28; y < by + bh + 4; y += 6)
+    background.drawFastVLine(sepX, y, 3, MP_DIM);
+
+  // Mined blocks: latest closest to the separator, height on top
+  for (int i = 0; i < data.nMined; i++) {
+    mined_block &b = data.mined[i];
+    int x = sepX + 4 + i * (bw + gap);
+    background.setTextFont(1);
+    background.setTextColor(MP_BLUE);
+    background.setTextDatum(TC_DATUM);
+    background.drawString(String(b.height).c_str(), x + bw / 2 + 2, 26, 1);
+
+    String when = "--";
+    if (data.nowUtc && b.timestamp && data.nowUtc >= b.timestamp)
+      when = "hace " + fmtMinutes((data.nowUtc - b.timestamp) / 60);
+    uint16_t c = rgb565(0x4a3d8f), top = rgb565(0x6a5fb5), side = rgb565(0x2f2766);
+    drawBlock(x, by, bw, bh, c, top, side, fmtFee(b.medianFee), "", String(b.txCount) + " tx", when);
+  }
+
+  // Fees row like mempool.space "Transaction Fees"
+  const char *labels[4] = {"Sin prio", "Baja", "Media", "Alta"};
+  float fees[4] = {data.feeEconomy, data.feeLow, data.feeMedium, data.feeHigh};
+  const int fy = 116, fw = 76, fh = 48;
+  for (int i = 0; i < 4; i++) {
+    int x = 4 + i * (fw + 3);
+    background.fillRoundRect(x, fy, fw, fh, 5, MP_FEEBOX);
+    background.fillRect(x + 6, fy + fh - 5, fw - 12, 3, feeColor(fees[i]));
+    background.setTextDatum(TC_DATUM);
+    background.setTextFont(1);
+    background.setTextColor(MP_DIM);
+    background.drawString(labels[i], x + fw / 2, fy + 5, 1);
+    background.setFreeFont(FSSB12);
+    background.setTextColor(MP_TEXT);
+    background.drawString(fmtFee(fees[i]).c_str(), x + fw / 2, fy + 15, GFXFF);
+  }
+
+  if (data.nPending == 0 && data.nMined == 0) {
+    background.setFreeFont(FSS9);
+    background.setTextColor(MP_DIM);
+    background.setTextDatum(MC_DATUM);
+    background.drawString("Cargando mempool...", 160, 72, GFXFF);
+  }
+
+  background.pushSprite(0, 0);
+}
+
 void tDisplay_LoadingScreen(void)
 {
   tft.fillScreen(TFT_BLACK);
@@ -335,7 +473,7 @@ void tDisplay_DoLedStuff(unsigned long frame)
 {
 }
 
-CyclicScreenFunction tDisplayCyclicScreens[] = {tDisplay_MyScreen, tDisplay_MinerScreen, tDisplay_ClockScreen, tDisplay_GlobalHashScreen, tDisplay_BTCprice};
+CyclicScreenFunction tDisplayCyclicScreens[] = {tDisplay_MyScreen, tDisplay_MempoolScreen, tDisplay_MinerScreen, tDisplay_ClockScreen, tDisplay_GlobalHashScreen, tDisplay_BTCprice};
 
 DisplayDriver tDisplayDriver = {
     tDisplay_Init,
