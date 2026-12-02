@@ -106,14 +106,22 @@ void resetToFirstScreen()
 }
 
 // Switches to the next cyclic screen without drawing it
+static unsigned long lastScreenSwitch = 0; // custom: auto-rotation timer
+
 void switchToNextScreen()
 {
   currentDisplayDriver->current_cyclic_screen = (currentDisplayDriver->current_cyclic_screen + 1) % currentDisplayDriver->num_cyclic_screens;
+  lastScreenSwitch = millis(); // a button press restarts the countdown
 }
 
 // Draw the current cyclic screen
 void drawCurrentScreen(unsigned long mElapsed)
 {
+#if defined(AUTO_ROTATE_SCREENS_SEC) && (AUTO_ROTATE_SCREENS_SEC > 0)  // custom: auto-rotate screens
+  if (currentDisplayDriver->num_cyclic_screens > 1 &&
+      millis() - lastScreenSwitch > AUTO_ROTATE_SCREENS_SEC * 1000UL)
+    switchToNextScreen();
+#endif
   currentDisplayDriver->cyclic_screens[currentDisplayDriver->current_cyclic_screen](mElapsed);
 }
 

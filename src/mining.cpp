@@ -55,6 +55,7 @@ volatile uint32_t valids; // increased if blockhash <= target
 // Track best diff
 double best_diff = 0.0;
 double best_diff_today = 0.0; // custom: best share since local midnight (not persisted)
+double pool_difficulty_shown = 0.0; // custom: last difficulty set by the pool
 
 // Variables to hold data from custom textboxes
 //Track mining stats in non volatile memory
@@ -248,6 +249,7 @@ void runStratumWorker(void *name) {
 
   // connect to pool  
   double currentPoolDifficulty = DEFAULT_DIFFICULTY;
+  pool_difficulty_shown = currentPoolDifficulty;
   uint32_t nonce_pool = 0;
   uint32_t job_pool = 0xFFFFFFFF;
   uint32_t last_job_time = millis();
@@ -434,6 +436,7 @@ void runStratumWorker(void *name) {
                                       }
                                       break;
           case MINING_SET_DIFFICULTY: parse_mining_set_difficulty(line, currentPoolDifficulty);
+                                      pool_difficulty_shown = currentPoolDifficulty;
                                       break;
           case STRATUM_SUCCESS:       {
                                         unsigned long id = parse_extract_id(line);

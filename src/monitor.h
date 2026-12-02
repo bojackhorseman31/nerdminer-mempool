@@ -59,6 +59,9 @@ typedef struct{
   int remainingBlocks;
   int halfHourFee;
   double difficultyNum; // custom: network difficulty as number
+  double hashrateNum;   // custom: network hashrate in H/s
+  float adjChangePct;   // custom: estimated next difficulty change (%)
+  long adjRemainingBlocks; // custom: blocks to next adjustment
 #ifdef NERDMINER_T_HMI
   int fastestFee;
   int hourFee;
@@ -162,11 +165,31 @@ typedef struct {
   int nMined;
   int totalPendingBlocks;  // how many projected blocks mempool.space returns
   float feeEconomy, feeLow, feeMedium, feeHigh;
+  String btcPrice;
+  String netHashrate, myHashrate;   // bottom panels
+  String netDifficulty, bestShare;
   unsigned long nowUtc;    // 0 if NTP not synced
   String currentTime;
 }mempool_data;
 
+// custom "Tu vs la red" screen
+typedef struct {
+  String netHashrate;     // e.g. "982 EH/s"
+  String myHashrate;      // e.g. "245 KH/s"
+  String shareOfNet;      // e.g. "1 : 4.0e15"
+  String netDifficulty;   // e.g. "148.2T"
+  String poolDifficulty;  // difficulty your pool asks you for
+  String bestShare;       // all-time best share
+  String probDay;         // probability of finding a block today
+  String expectedTime;    // expected time to a block, vs age of universe
+  String nextAdjustment;  // e.g. "+1.2% en 812 blq"
+  String blockReward;     // e.g. "3.125 BTC $285k"
+  String btcPrice;
+  String currentTime;
+}vsnet_data;
+
 void setup_monitor(void);
+vsnet_data getVsNetData(unsigned long mElapsed);
 my_data getMyData(unsigned long mElapsed);
 mempool_data getMempoolData(unsigned long mElapsed);
 

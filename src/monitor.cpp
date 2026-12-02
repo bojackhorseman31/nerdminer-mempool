@@ -23,6 +23,7 @@ extern uint32_t valids; // increased if blockhash <= targethalfshares
 
 extern double best_diff; // track best diff
 extern double best_diff_today; // custom: best diff since local midnight
+extern double pool_difficulty_shown; // custom
 
 extern monitor_data mMonitor;
 
@@ -80,6 +81,7 @@ void updateGlobalData(void){
             if(temp.length()>18 + 3) //Exahashes more than 18 digits + 3 digits decimals
               gData.globalHash = temp.substring(0,temp.length()-18 - 3);
             if (doc.containsKey("currentDifficulty")) gData.difficultyNum = doc["currentDifficulty"].as<double>();
+            if (doc.containsKey("currentHashrate")) gData.hashrateNum = doc["currentHashrate"].as<double>();
             if (doc.containsKey("currentDifficulty")) temp = String(doc["currentDifficulty"].as<float>());
             if(temp.length()>10 + 3){ //Terahash more than 10 digits + 3 digit decimals
               temp = temp.substring(0,temp.length()-10 - 3);
@@ -92,6 +94,19 @@ void updateGlobalData(void){
         http.end();
 
       
+        // custom: next difficulty adjustment
+        http.begin(getDifficulty);
+        httpCode = http.GET();
+        if (httpCode == HTTP_CODE_OK) {
+            String payload = http.getString();
+            StaticJsonDocument<1024> doc;
+            if (!deserializeJson(doc, payload)) {
+              gData.adjChangePct = doc["difficultyChange"] | 0.0f;
+              gData.adjRemainingBlocks = doc["remainingBlocks"] | 0L;
+            }
+        }
+        http.end();
+
         //Make third API call to get fees
         http.begin(getFees);
         httpCode = http.GET();
@@ -573,6 +588,83 @@ my_data getMyData(unsigned long mElapsed)
   return data;
 }
 
+
+// ---------------------------------------------------------------------------
+// Custom helpers + "Tu vs la red" screen data
+// ---------------------------------------------------------------------------
+static String formatHashrate(double hs)
+{
+  if (hs <= 0) return "--";
+  const char *units[] = {"H/s", "KH/s", "MH/s", "GH/s", "TH/s", "PH/s", "EH/s", "ZH/s"};
+  int u = 0;
+  while (hs >= 1000.0 && u < 7) { hs /= 1000.0; u++; }
+  return String(hs, hs < 10 ? 2 : (hs < 100 ? 1 : 0)) + " " + units[u];
+}
+
+static String formatSci(double v)
+{
+  if (v <= 0) return "--";
+  if (v < 1000) return String(v, 1);
+  int e = (int)floor(log10(v));
+  return String(v / pow(10, e), 1) + "e" + String(e);
+}
+
+vsnet_data getVsNetData(unsigned long mElapsed)
+{
+  vsnet_data data;
+  updateGlobalData();
+
+  double myKHs = getCurrentHashRate(mElapsed).toFloat();
+  double myHs = myKHs * 1000.0;
+  double netHs = gData.hashrateNum;
+  double D = gData.difficultyNum;
+  char buf[16] = {0};
+
+  data.netHashrate = formatHashrate(netHs);
+  data.myHashrate = formatHashrate(myHs);
+  data.shareOfNet = (myHs > 0 && netHs > 0) ? String("1 : ") + formatSci(netHs / myHs) : String("--");
+
+  suffix_string(D, buf, 16, 0);
+  data.netDifficulty = D > 0 ? String(buf) : String("--");
+  memset(buf, 0, sizeof(buf));
+  suffix_string(pool_difficulty_shown, buf, 16, 0);
+  if (pool_difficulty_shown <= 0) data.poolDifficulty = "--";
+  else if (pool_difficulty_shown < 1.0) data.poolDifficulty = String(pool_difficulty_shown, 5);
+  else data.poolDifficulty = String(buf);
+  memset(buf, 0, sizeof(buf));
+  suffix_string(best_diff, buf, 16, 0);
+  data.bestShare = buf;
+
+  // P(block per hash) = 1 / (D * 2^32)
+  if (myHs > 0 && D > 0) {
+    double hashesPerBlock = D * 4294967296.0;
+    double pDay = myHs * 86400.0 / hashesPerBlock;
+    data.probDay = String("1 en ") + formatSci(1.0 / pDay);
+    double years = hashesPerBlock / myHs / 31557600.0;
+    double universes = years / 13.8e9;
+    if (universes >= 1.0) data.expectedTime = String(universes, 1) + "x edad Univ.";
+    else data.expectedTime = formatSci(years) + " a";
+  } else {
+    data.probDay = "--";
+    data.expectedTime = "--";
+  }
+
+  if (gData.adjRemainingBlocks > 0) {
+    data.nextAdjustment = String(gData.adjChangePct >= 0 ? "+" : "") + String(gData.adjChangePct, 1) +
+                          "% en " + String(gData.adjRemainingBlocks) + " blq";
+  } else {
+    data.nextAdjustment = "--";
+  }
+
+  data.btcPrice = getBTCprice();
+  long price = data.btcPrice.substring(1).toInt();
+  data.blockReward = "3.125 BTC";
+  if (price > 0) data.blockReward += " $" + String((long)(3.125 * price / 1000.0 + 0.5)) + "k";
+
+  data.currentTime = getTime();
+  return data;
+}
+
 // ---------------------------------------------------------------------------
 // Custom "Mempool" screen data (mempool.space API)
 // ---------------------------------------------------------------------------
@@ -664,6 +756,16 @@ mempool_data getMempoolData(unsigned long mElapsed)
   unsigned long epoch = timeClient.getEpochTime();          // local time
   long offset = 3600L * Settings.Timezone;
   data.nowUtc = (epoch > 1700000000UL) ? (unsigned long)(epoch - offset) : 0;
+  data.btcPrice = getBTCprice();
+  updateGlobalData();
+  data.netHashrate = formatHashrate(gData.hashrateNum);
+  data.myHashrate = getCurrentHashRate(mElapsed) + " KH/s";
+  char buf[16] = {0};
+  suffix_string(gData.difficultyNum, buf, 16, 0);
+  data.netDifficulty = gData.difficultyNum > 0 ? String(buf) : String("--");
+  memset(buf, 0, sizeof(buf));
+  suffix_string(best_diff, buf, 16, 0);
+  data.bestShare = buf;
   data.currentTime = getTime();
   return data;
 }

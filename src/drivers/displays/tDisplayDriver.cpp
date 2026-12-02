@@ -382,7 +382,7 @@ void tDisplay_MempoolScreen(unsigned long mElapsed)
   background.setFreeFont(FSSB9);
   background.setTextColor(MP_TEXT);
   background.setTextDatum(TL_DATUM);
-  background.drawString("mempool", 6, 2, GFXFF);
+  background.drawString(data.btcPrice.c_str(), 6, 2, GFXFF);
   background.setTextDatum(TR_DATUM);
   background.drawString(data.currentTime.c_str(), 314, 2, GFXFF);
 
@@ -425,21 +425,29 @@ void tDisplay_MempoolScreen(unsigned long mElapsed)
     drawBlock(x, by, bw, bh, c, top, side, fmtFee(b.medianFee), "", String(b.txCount) + " tx", when);
   }
 
-  // Fees row like mempool.space "Transaction Fees"
-  const char *labels[4] = {"Sin prio", "Baja", "Media", "Alta"};
-  float fees[4] = {data.feeEconomy, data.feeLow, data.feeMedium, data.feeHigh};
-  const int fy = 116, fw = 76, fh = 48;
-  for (int i = 0; i < 4; i++) {
-    int x = 4 + i * (fw + 3);
-    background.fillRoundRect(x, fy, fw, fh, 5, MP_FEEBOX);
-    background.fillRect(x + 6, fy + fh - 5, fw - 12, 3, feeColor(fees[i]));
-    background.setTextDatum(TC_DATUM);
+  // Bottom: network vs me
+  const char *titles[2] = {"HASHRATE", "DIFICULTAD"};
+  const char *k1[2] = {"Red", "Red"};
+  const char *k2[2] = {"Tu", "Tu mejor"};
+  String v1[2] = {data.netHashrate, data.netDifficulty};
+  String v2[2] = {data.myHashrate, data.bestShare};
+  const int py = 114, pw = 154, ph = 52;
+  for (int i = 0; i < 2; i++) {
+    int x = 4 + i * (pw + 4);
+    background.fillRoundRect(x, py, pw, ph, 5, MP_FEEBOX);
     background.setTextFont(1);
     background.setTextColor(MP_DIM);
-    background.drawString(labels[i], x + fw / 2, fy + 5, 1);
-    background.setFreeFont(FSSB12);
+    background.setTextDatum(TL_DATUM);
+    background.drawString(titles[i], x + 7, py + 5, 1);
+    background.setTextFont(2);
+    background.setTextColor(MP_DIM);
+    background.drawString(k1[i], x + 7, py + 15, 2);
+    background.drawString(k2[i], x + 7, py + 32, 2);
+    background.setTextDatum(TR_DATUM);
     background.setTextColor(MP_TEXT);
-    background.drawString(fmtFee(fees[i]).c_str(), x + fw / 2, fy + 15, GFXFF);
+    background.drawString(v1[i].c_str(), x + pw - 7, py + 15, 2);
+    background.setTextColor(0xFC60);
+    background.drawString(v2[i].c_str(), x + pw - 7, py + 32, 2);
   }
 
   if (data.nPending == 0 && data.nMined == 0) {
@@ -447,6 +455,46 @@ void tDisplay_MempoolScreen(unsigned long mElapsed)
     background.setTextColor(MP_DIM);
     background.setTextDatum(MC_DATUM);
     background.drawString("Cargando mempool...", 160, 72, GFXFF);
+  }
+
+  background.pushSprite(0, 0);
+}
+
+// ---------------------------------------------------------------------------
+// Custom screen: "Tu vs la red"
+// ---------------------------------------------------------------------------
+void tDisplay_VsNetScreen(unsigned long mElapsed)
+{
+  vsnet_data data = getVsNetData(mElapsed);
+
+  background.fillSprite(TFT_BLACK);
+  background.fillRect(0, 0, 320, 18, 0xFC60);
+  background.setTextFont(2);
+  background.setTextColor(TFT_BLACK);
+  background.setTextDatum(ML_DATUM);
+  background.drawString("TU vs LA RED", 6, 9, 2);
+  background.setTextDatum(MC_DATUM);
+  background.drawString(data.btcPrice.c_str(), 160, 9, 2);
+  background.setTextDatum(MR_DATUM);
+  background.drawString(data.currentTime.c_str(), 314, 9, 2);
+
+  const char *labels[] = {"Hashrate red", "Tu hashrate", "Tu parte de la red", "Dificultad red",
+                          "Tu dificultad (pool)", "Tu mejor share", "Prob. bloque hoy",
+                          "Tiempo esperado", "Ajuste dificultad", "Premio bloque"};
+  String values[] = {data.netHashrate, data.myHashrate, data.shareOfNet, data.netDifficulty,
+                     data.poolDifficulty, data.bestShare, data.probDay,
+                     data.expectedTime, data.nextAdjustment, data.blockReward};
+  const int n = sizeof(labels) / sizeof(labels[0]);
+  for (int i = 0; i < n; i++) {
+    int y = 20 + i * 15;
+    if (i % 2 == 0) background.fillRect(0, y, 320, 15, 0x10A2);
+    background.setTextFont(2);
+    background.setTextDatum(ML_DATUM);
+    background.setTextColor(0x9CF3);
+    background.drawString(labels[i], 6, y + 8, 2);
+    background.setTextDatum(MR_DATUM);
+    background.setTextColor((i == 1 || i == 4 || i == 5) ? 0xFC60 : TFT_WHITE);
+    background.drawString(values[i].c_str(), 314, y + 8, 2);
   }
 
   background.pushSprite(0, 0);
@@ -473,7 +521,7 @@ void tDisplay_DoLedStuff(unsigned long frame)
 {
 }
 
-CyclicScreenFunction tDisplayCyclicScreens[] = {tDisplay_MyScreen, tDisplay_MempoolScreen, tDisplay_MinerScreen, tDisplay_ClockScreen, tDisplay_GlobalHashScreen, tDisplay_BTCprice};
+CyclicScreenFunction tDisplayCyclicScreens[] = {tDisplay_MyScreen, tDisplay_MempoolScreen, tDisplay_VsNetScreen, tDisplay_MinerScreen, tDisplay_ClockScreen, tDisplay_GlobalHashScreen, tDisplay_BTCprice};
 
 DisplayDriver tDisplayDriver = {
     tDisplay_Init,
