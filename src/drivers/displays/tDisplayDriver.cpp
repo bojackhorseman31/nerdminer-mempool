@@ -253,7 +253,7 @@ void tDisplay_BTCprice(unsigned long mElapsed)
 }
 
 // ---------------------------------------------------------------------------
-// Custom screen: "Mi minero" (drawn in code, no background image)
+// Custom screen: "My miner" (drawn in code, no background image)
 // ---------------------------------------------------------------------------
 #define MY_ORANGE 0xFC60   // bitcoin orange
 #define MY_GREY   0x9CF3
@@ -271,7 +271,7 @@ void tDisplay_MyScreen(unsigned long mElapsed)
   background.setTextSize(1);
   background.setTextColor(TFT_BLACK);
   background.setTextDatum(ML_DATUM);
-  background.drawString("MI NERDMINER", 8, 12, GFXFF);
+  background.drawString("MY NERDMINER", 8, 12, GFXFF);
   background.setTextDatum(MR_DATUM);
   background.drawString(data.currentTime.c_str(), 312, 12, GFXFF);
 
@@ -295,7 +295,7 @@ void tDisplay_MyScreen(unsigned long mElapsed)
   const int labelX = 14;
   const int valueX = 306;
   const int rows[3] = {96, 122, 148};
-  const char *labels[3] = {"Mejor share hoy", "Record historico", "Distancia al bloque"};
+  const char *labels[3] = {"Best share today", "All-time best", "Distance to block"};
   String values[3] = {data.bestToday, data.bestAll, data.distance};
 
   for (int i = 0; i < 3; i++) {
@@ -310,7 +310,7 @@ void tDisplay_MyScreen(unsigned long mElapsed)
     background.drawString(values[i].c_str(), valueX, rows[i], GFXFF);
   }
 
-  Serial.printf(">>> [MyScreen] %s KH/s | hoy %s | record %s | distancia %s | uptime %s\n",
+  Serial.printf(">>> [MyScreen] %s KH/s | today %s | best %s | distance %s | uptime %s\n",
                 data.currentHashRate.c_str(), data.bestToday.c_str(), data.bestAll.c_str(),
                 data.distance.c_str(), data.timeMining.c_str());
 
@@ -409,9 +409,9 @@ void tDisplay_MempoolScreen(unsigned long mElapsed)
     String txs = String(b.nTx) + " tx";
     String when;
     if (i == MEMPOOL_BLOCKS_SHOWN - 1 && data.totalPendingBlocks > MEMPOOL_BLOCKS_SHOWN)
-      when = "+" + String(data.totalPendingBlocks - i - 1) + " blq";
+      when = "+" + String(data.totalPendingBlocks - i - 1) + " blks";
     else
-      when = "en ~" + fmtMinutes((i + 1) * 10);
+      when = "in ~" + fmtMinutes((i + 1) * 10);
     drawBlock(x, by, bw, bh, c, background.alphaBlend(70, TFT_WHITE, c), background.alphaBlend(90, TFT_BLACK, c),
               fmtFee(b.medianFee), range, txs, when);
   }
@@ -431,15 +431,15 @@ void tDisplay_MempoolScreen(unsigned long mElapsed)
 
     String when = "--";
     if (data.nowUtc && b.timestamp && data.nowUtc >= b.timestamp)
-      when = "hace " + fmtMinutes((data.nowUtc - b.timestamp) / 60);
+      when = fmtMinutes((data.nowUtc - b.timestamp) / 60) + " ago";
     uint16_t c = rgb565(0x4a3d8f), top = rgb565(0x6a5fb5), side = rgb565(0x2f2766);
     drawBlock(x, by, bw, bh, c, top, side, fmtFee(b.medianFee), "", String(b.txCount) + " tx", when);
   }
 
   // Bottom: network vs me
-  const char *titles[2] = {"HASHRATE", "DIFICULTAD"};
-  const char *k1[2] = {"Red", "Red"};
-  const char *k2[2] = {"Tu", "Tu mejor"};
+  const char *titles[2] = {"HASHRATE", "DIFFICULTY"};
+  const char *k1[2] = {"Network", "Network"};
+  const char *k2[2] = {"You", "Your best"};
   String v1[2] = {data.netHashrate, data.netDifficulty};
   String v2[2] = {data.myHashrate, data.bestShare};
   const int py = 114, pw = 154, ph = 52;
@@ -465,14 +465,14 @@ void tDisplay_MempoolScreen(unsigned long mElapsed)
     background.setFreeFont(FSS9);
     background.setTextColor(MP_DIM);
     background.setTextDatum(MC_DATUM);
-    background.drawString("Cargando mempool...", 160, 72, GFXFF);
+    background.drawString("Loading mempool...", 160, 72, GFXFF);
   }
 
   background.pushSprite(0, 0);
 }
 
 // ---------------------------------------------------------------------------
-// Custom screen: "Tu vs la red"
+// Custom screen: "You vs the network" (summary)
 // ---------------------------------------------------------------------------
 void tDisplay_VsNetScreen(unsigned long mElapsed)
 {
@@ -481,9 +481,9 @@ void tDisplay_VsNetScreen(unsigned long mElapsed)
   background.fillSprite(MP_BG);
   drawMempoolHeader(data.btcPrice, data.currentTime);
 
-  const char *labels[] = {"Hashrate red", "Tu hashrate", "Tu parte de la red", "Dificultad red",
-                          "Tu dificultad (pool)", "Tu mejor share", "Prob. bloque hoy",
-                          "Tiempo esperado", "Ajuste dificultad", "Premio bloque"};
+  const char *labels[] = {"Network hashrate", "Your hashrate", "Your share of network", "Network difficulty",
+                          "Your pool difficulty", "Your best share", "Block chance today",
+                          "Expected time to block", "Next difficulty adj.", "Block reward"};
   String values[] = {data.netHashrate, data.myHashrate, data.shareOfNet, data.netDifficulty,
                      data.poolDifficulty, data.bestShare, data.probDay,
                      data.expectedTime, data.nextAdjustment, data.blockReward};
@@ -518,7 +518,7 @@ static String fmtThousands(long v)
   for (int i = 0; i < len; i++) {
     out += raw[i];
     int left = len - 1 - i;
-    if (left > 0 && left % 3 == 0) out += '.';
+    if (left > 0 && left % 3 == 0) out += ',';
   }
   return v < 0 ? "-" + out : out;
 }
@@ -552,7 +552,7 @@ void tDisplay_PoolsScreen(unsigned long mElapsed)
     background.setFreeFont(FSS9);
     background.setTextColor(MP_DIM);
     background.setTextDatum(MC_DATUM);
-    background.drawString("Cargando pools...", 160, 95, GFXFF);
+    background.drawString("Loading pools...", 160, 95, GFXFF);
     background.pushSprite(0, 0);
     return;
   }
@@ -577,7 +577,7 @@ void tDisplay_PoolsScreen(unsigned long mElapsed)
   background.drawString(String(data.totalBlocks).c_str(), cx, cy - 4, 2);
   background.setTextFont(1);
   background.setTextColor(MP_DIM);
-  background.drawString("bloques", cx, cy + 9, 1);
+  background.drawString("blocks", cx, cy + 9, 1);
 
   // Legend
   int rows = data.nTop + (data.otherBlocks > 0 ? 1 : 0);
@@ -591,7 +591,7 @@ void tDisplay_PoolsScreen(unsigned long mElapsed)
     background.setTextFont(2);
     background.setTextDatum(TL_DATUM);
     background.setTextColor(0xCE79);
-    background.drawString(other ? "Otros" : data.top[i].name, 161, y, 2);
+    background.drawString(other ? "Others" : data.top[i].name, 161, y, 2);
     background.setTextDatum(TR_DATUM);
     background.setTextColor(MP_DIM);
     background.drawString(String(blocks).c_str(), 282, y, 2);
@@ -626,8 +626,8 @@ void tDisplay_HashrateScreen(unsigned long mElapsed)
   background.setTextDatum(TC_DATUM);
   background.setTextFont(2);
   background.setTextColor(MP_BLUE);
-  background.drawString("Hashrate (1 sem)", 80, 21, 2);
-  background.drawString("Dificultad", 240, 21, 2);
+  background.drawString("Hashrate (1w)", 80, 21, 2);
+  background.drawString("Difficulty", 240, 21, 2);
   char buf[16] = {0};
   suffix_string(data.difficulty, buf, 16, 0);
   background.setFreeFont(FSSB12);
@@ -640,7 +640,7 @@ void tDisplay_HashrateScreen(unsigned long mElapsed)
     background.setFreeFont(FSS9);
     background.setTextColor(MP_DIM);
     background.setTextDatum(MC_DATUM);
-    background.drawString("Cargando grafica...", 160, 110, GFXFF);
+    background.drawString("Loading chart...", 160, 110, GFXFF);
     background.pushSprite(0, 0);
     return;
   }
@@ -675,7 +675,7 @@ void tDisplay_HashrateScreen(unsigned long mElapsed)
   background.drawFastHLine(x0, y1 + 1, x1 - x0, 0x4228);
 
   // Month labels: every 2 months, like mempool.space
-  static const char *MONTHS[] = {"Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"};
+  static const char *MONTHS[] = {"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"};
   time_t t0 = data.tsFirst;
   struct tm tmv;
   gmtime_r(&t0, &tmv);
@@ -808,7 +808,7 @@ void tDisplay_LightningScreen(unsigned long mElapsed)
   drawMempoolHeader(data.btcPrice, data.currentTime);
 
   // Stats row
-  const char *labels[4] = {"Capacidad", "Nodos", "Canales", "Tasa media"};
+  const char *labels[4] = {"Capacity", "Nodes", "Channels", "Avg fee"};
   String values[4] = {fmtThousands((long)(data.capacityBTC + 0.5)), fmtThousands(data.nodes),
                       fmtThousands(data.channels), String(data.avgFeeRate)};
   const char *units[4] = {"BTC", "", "", "ppm"};

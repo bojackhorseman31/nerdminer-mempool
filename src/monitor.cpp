@@ -639,11 +639,11 @@ vsnet_data getVsNetData(unsigned long mElapsed)
   if (myHs > 0 && D > 0) {
     double hashesPerBlock = D * 4294967296.0;
     double pDay = myHs * 86400.0 / hashesPerBlock;
-    data.probDay = String("1 en ") + formatSci(1.0 / pDay);
+    data.probDay = String("1 in ") + formatSci(1.0 / pDay);
     double years = hashesPerBlock / myHs / 31557600.0;
     double universes = years / 13.8e9;
-    if (universes >= 1.0) data.expectedTime = String(universes, 1) + "x edad Univ.";
-    else data.expectedTime = formatSci(years) + " a";
+    if (universes >= 1.0) data.expectedTime = String(universes, 1) + "x universe age";
+    else data.expectedTime = formatSci(years) + " yrs";
   } else {
     data.probDay = "--";
     data.expectedTime = "--";
@@ -651,7 +651,7 @@ vsnet_data getVsNetData(unsigned long mElapsed)
 
   if (gData.adjRemainingBlocks > 0) {
     data.nextAdjustment = String(gData.adjChangePct >= 0 ? "+" : "") + String(gData.adjChangePct, 1) +
-                          "% en " + String(gData.adjRemainingBlocks) + " blq";
+                          "% in " + String(gData.adjRemainingBlocks) + " blks";
   } else {
     data.nextAdjustment = "--";
   }
