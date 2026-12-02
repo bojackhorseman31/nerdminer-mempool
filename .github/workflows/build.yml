@@ -5,6 +5,9 @@ on:
     branches: [main]
   workflow_dispatch:
 
+permissions:
+  contents: write   # to publish the 'latest' release
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -34,3 +37,14 @@ jobs:
             firmware/
             .pio/build/NerdminerV2/*.bin
           if-no-files-found: error
+      - name: Publish "latest" release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cp firmware/dev/NerdminerV2_factory.bin nerdminer-mempool-tdisplay-s3.bin
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest nerdminer-mempool-tdisplay-s3.bin \
+            --target "$GITHUB_SHA" \
+            --title "Latest build (${GITHUB_SHA::7})" \
+            --notes "Firmware for LilyGO T-Display S3. Flash at address 0x0 with https://espressif.github.io/esptool-js/ — see the README for step-by-step instructions."

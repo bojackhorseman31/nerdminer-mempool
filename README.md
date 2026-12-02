@@ -1,19 +1,76 @@
-# NerdMiner custom (fork personal)
+# NerdMiner Mempool
 
-Fork de [BitMaker-hub/NerdMiner_v2](https://github.com/BitMaker-hub/NerdMiner_v2) (MIT) para **LilyGO T-Display S3**.
+Fork de [BitMaker-hub/NerdMiner_v2](https://github.com/BitMaker-hub/NerdMiner_v2) (licencia MIT) para la **LilyGO T-Display S3**, con pantallas inspiradas en [mempool.space](https://mempool.space). Sigue siendo un minero solo de Bitcoin "de lotería": las probabilidades de encontrar un bloque son astronómicamente bajas, es un proyecto para aprender y para tener un panel de la red en la mesa.
 
-**Cambios respecto al original**
-- Nueva pantalla **"Mi minero"** (la primera del ciclo): precio BTC, hashrate, mejor share de hoy (se reinicia a medianoche local), récord histórico y "distancia al bloque" (dificultad de red / tu mejor share).
-- Nueva pantalla **"Mempool"** (la segunda) al estilo mempool.space: precio BTC arriba, 3 bloques pendientes (color según comisión), 3 últimos bloques minados, y abajo hashrate red vs tuyo y dificultad red vs tu mejor share.
-- Nueva pantalla **"Tu vs la red"** (la tercera): hashrate red/tuyo, tu parte de la red, dificultad red/pool/tu mejor, probabilidad de bloque hoy, tiempo esperado (en edades del universo), próximo ajuste de dificultad y premio del bloque.
-- Pantallas **Pools** (donut de bloques por pool, 1 semana), **Hashrate y dificultad** (gráfica de 1 año) y **Lightning** (mapa de nodos + capacidad, nodos, canales, tasa media), inspiradas en mempool.space.
-- Rotan: Mempool → Pools → Hashrate → Lightning → You vs the network (resumen). Todos los textos de pantalla en inglés. (lista `tDisplayCyclicScreens` en `src/drivers/displays/tDisplayDriver.cpp`; el resto sigue en el código).
-- **Rotación automática** de pantallas cada 20 s (`AUTO_ROTATE_SCREENS_SEC` en `platformio.ini`, 0 = desactivada). Pulsar el botón cambia de pantalla y reinicia la cuenta.
-- CI simplificado: GitHub Actions compila solo el entorno `NerdminerV2` (T-Display S3) y publica los `.bin` como artefacto.
+## Pantallas
 
-**Flashear**: descarga el artefacto de la última ejecución en *Actions* y flashea `firmware/*factory*.bin` (o el merged) en la dirección `0x0` con https://espressif.github.io/esptool-js/ . Después configura Wi-Fi, pool (p. ej. `pool.nerdminers.org` / `public-pool.io`) y tu dirección BTC desde el portal "NerdMinerAP".
+Rotan solas cada 20 s (el botón de arriba pasa a la siguiente). Todas comparten cabecera: precio de BTC y hora.
 
-**Sincronizar con el original**: `git fetch upstream && git merge upstream/master`
+| | |
+|---|---|
+| ![Mempool](docs/screens/1-mempool.png) **1. Mempool** – bloques pendientes (color por comisión) y minados, tu hashrate y mejor share frente a la red | ![Pools](docs/screens/2-pools.png) **2. Pools** – bloques por pool en la última semana |
+| ![Hashrate](docs/screens/3-hashrate.png) **3. Hashrate y dificultad** – gráfica de 1 año (media de 14 días + escalones de dificultad) | ![Lightning](docs/screens/4-lightning.png) **4. Lightning** – nodos por país, capacidad, nodos, canales y comisión media |
+| ![Summary](docs/screens/5-summary.png) **5. You vs the network** – resumen: tu parte de la red, probabilidad de bloque, tiempo esperado, próximo ajuste… | |
+
+*Imágenes generadas con datos de ejemplo; en la placa se ven los datos reales de la API pública de mempool.space.*
+
+Refresco de datos: mempool cada 1 min · pools cada 30 min · gráfica y Lightning cada hora.
+
+## Instalación
+
+Necesitas un **ordenador con Chrome o Edge** (desde el móvil no se puede flashear) y un **cable USB-C de datos** (muchos cables solo cargan).
+
+### 1. Descarga el firmware
+En la sección [**Releases**](../../releases/latest) descarga `nerdminer-mempool-tdisplay-s3.bin`. Se publica automáticamente con cada cambio.
+
+### 2. Pon la placa en modo descarga
+Con la placa colocada con el **USB-C a la derecha**:
+1. Desconecta el USB.
+2. Mantén pulsado el **botón de abajo** (BOOT).
+3. Sin soltarlo, conecta el cable; espera 1 s y suelta. La pantalla se queda en negro: es normal.
+
+### 3. Flashea con esptool-js
+1. Abre <https://espressif.github.io/esptool-js/> y pulsa **Connect**. Elige el puerto (*USB JTAG/serial debug unit*, *ESP32-S3*, `COMx` o `cu.usbmodem…`).
+2. En la tabla **Program**:
+   - **Flash Address:** `0x0` ⚠️ (por defecto pone `0x1000`, que es para el ESP32 clásico; con eso no arranca).
+   - **File:** `nerdminer-mempool-tdisplay-s3.bin`.
+   - Flash Mode / Frequency / Size: **keep**. *Erase all*: sin marcar.
+3. Pulsa **Program**. Debe terminar con `Hash of data verified.` y `Hard resetting via RTS pin...`.
+4. Pulsa **Disconnect** y luego **RST** (botón lateral), o desconecta y vuelve a conectar el USB.
+
+> Si "Connect" no detecta la placa: repite el paso 2, prueba otro cable, conéctala directamente al PC (sin hub) y cierra Arduino IDE u otros monitores serie.
+> Si se queda colgado en "Writing at…": Disconnect, cambia el baudrate a **115200** y vuelve a intentarlo.
+> El botón **Erase Flash** no hace falta para actualizar. Úsalo solo si algo va mal (pantalla en negro, reinicios en bucle): borra también la configuración guardada y el récord de mejor share; después flashea de nuevo en `0x0`.
+
+### 4. Configura el minero
+Tras el primer arranque (o tras borrar la flash) la placa crea la Wi-Fi **NerdMinerAP**:
+1. Conéctate desde el móvil (contraseña `MineYourCoins`). Si el portal no se abre solo, entra en **http://192.168.4.1**.
+2. Rellena:
+   - Tu Wi-Fi de casa.
+   - Pool: `public-pool.io` o `pool.nerdminers.org`, puerto **3333**.
+   - Tu dirección BTC (si algún día encontrara un bloque, el premio va ahí).
+   - Zona horaria: por ejemplo **4** para Dubái o **1** para España (el "mejor share de hoy" se reinicia a tu medianoche).
+3. Guarda. En 1–2 minutos empieza a minar; los datos de mempool tardan un poco más en aparecer la primera vez.
+
+## Botones y reseteo
+Con el **USB-C a la derecha**:
+
+| Acción | Botón de arriba | Botón de abajo |
+|---|---|---|
+| Clic | Siguiente pantalla | Apagar / encender pantalla |
+| Doble clic | – | Girar la pantalla |
+| Mantener **5 s** con la placa encendida | **Borra la configuración** y vuelve a crear NerdMinerAP | – |
+| Mantener **mientras conectas** el USB | Entra en **modo configuración** (NerdMinerAP) conservando lo guardado | **Modo descarga** para flashear |
+
+Para actualizar a una versión nueva repite los pasos 1–3 (sin Erase Flash): la configuración se conserva.
+
+## Para desarrolladores
+- Entorno PlatformIO: `NerdminerV2` (`pio run -e NerdminerV2`). GitHub Actions lo compila en cada push y publica la release `latest`.
+- Pantallas: `src/drivers/displays/tDisplayDriver.cpp` (lista `tDisplayCyclicScreens`); datos: `src/monitor.cpp`. Las pantallas originales de NerdMiner siguen en el código, solo están fuera de la rotación.
+- Tiempo de rotación: `-D AUTO_ROTATE_SCREENS_SEC=20` en `platformio.ini` (0 = sin rotación automática).
+- El mapa de Lightning sitúa los nodos en el centro de cada país (la API da nodos por país); las líneas entre países son decorativas.
+- Sincronizar con el original: `git remote add upstream https://github.com/BitMaker-hub/NerdMiner_v2 && git fetch upstream && git merge upstream/master`.
+
 
 ---
 
