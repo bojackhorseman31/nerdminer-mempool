@@ -372,19 +372,27 @@ static void drawBlock(int x, int y, int w, int h, uint16_t front, uint16_t top, 
   background.drawString(when.c_str(), cx, y + 53, 1);
 }
 
+#define MP_ACCENT  0x9C7F   // light purple (like mined blocks) for "your" values
+#define MP_ROW     0x18C6   // slightly lighter row stripe
+
+// Same header on the Mempool and "Tu vs la red" screens: BTC price left, time right
+static void drawMempoolHeader(const String &price, const String &time)
+{
+  background.setFreeFont(FSSB9);
+  background.setTextColor(MP_TEXT);
+  background.setTextDatum(TL_DATUM);
+  background.drawString(price.c_str(), 6, 2, GFXFF);
+  background.setTextDatum(TR_DATUM);
+  background.drawString(time.c_str(), 314, 2, GFXFF);
+}
+
 void tDisplay_MempoolScreen(unsigned long mElapsed)
 {
   mempool_data data = getMempoolData(mElapsed);
 
   background.fillSprite(MP_BG);
 
-  // Header
-  background.setFreeFont(FSSB9);
-  background.setTextColor(MP_TEXT);
-  background.setTextDatum(TL_DATUM);
-  background.drawString(data.btcPrice.c_str(), 6, 2, GFXFF);
-  background.setTextDatum(TR_DATUM);
-  background.drawString(data.currentTime.c_str(), 314, 2, GFXFF);
+  drawMempoolHeader(data.btcPrice, data.currentTime);
 
   const int bw = 46, bh = 64, by = 40, gap = 6;
   const int sepX = 160;
@@ -446,7 +454,7 @@ void tDisplay_MempoolScreen(unsigned long mElapsed)
     background.setTextDatum(TR_DATUM);
     background.setTextColor(MP_TEXT);
     background.drawString(v1[i].c_str(), x + pw - 7, py + 15, 2);
-    background.setTextColor(0xFC60);
+    background.setTextColor(MP_ACCENT);
     background.drawString(v2[i].c_str(), x + pw - 7, py + 32, 2);
   }
 
@@ -467,16 +475,8 @@ void tDisplay_VsNetScreen(unsigned long mElapsed)
 {
   vsnet_data data = getVsNetData(mElapsed);
 
-  background.fillSprite(TFT_BLACK);
-  background.fillRect(0, 0, 320, 18, 0xFC60);
-  background.setTextFont(2);
-  background.setTextColor(TFT_BLACK);
-  background.setTextDatum(ML_DATUM);
-  background.drawString("TU vs LA RED", 6, 9, 2);
-  background.setTextDatum(MC_DATUM);
-  background.drawString(data.btcPrice.c_str(), 160, 9, 2);
-  background.setTextDatum(MR_DATUM);
-  background.drawString(data.currentTime.c_str(), 314, 9, 2);
+  background.fillSprite(MP_BG);
+  drawMempoolHeader(data.btcPrice, data.currentTime);
 
   const char *labels[] = {"Hashrate red", "Tu hashrate", "Tu parte de la red", "Dificultad red",
                           "Tu dificultad (pool)", "Tu mejor share", "Prob. bloque hoy",
@@ -485,16 +485,21 @@ void tDisplay_VsNetScreen(unsigned long mElapsed)
                      data.poolDifficulty, data.bestShare, data.probDay,
                      data.expectedTime, data.nextAdjustment, data.blockReward};
   const int n = sizeof(labels) / sizeof(labels[0]);
+  const int top = 22, rowH = 14;
   for (int i = 0; i < n; i++) {
-    int y = 20 + i * 15;
-    if (i % 2 == 0) background.fillRect(0, y, 320, 15, 0x10A2);
+    int y = top + i * rowH + (i * 8) / n; // spread the spare pixels evenly
+    if (i % 2 == 0) background.fillRect(0, y, 320, rowH, MP_ROW);
     background.setTextFont(2);
     background.setTextDatum(ML_DATUM);
-    background.setTextColor(0x9CF3);
-    background.drawString(labels[i], 6, y + 8, 2);
+    background.setTextColor(MP_DIM);
+    background.drawString(labels[i], 6, y + rowH / 2, 2);
     background.setTextDatum(MR_DATUM);
-    background.setTextColor((i == 1 || i == 4 || i == 5) ? 0xFC60 : TFT_WHITE);
-    background.drawString(values[i].c_str(), 314, y + 8, 2);
+    uint16_t c = MP_TEXT;
+    if (i == 1 || i == 4 || i == 5) c = MP_ACCENT;              // your numbers
+    if (i == 8 && data.nextAdjustment != "--")
+      c = data.nextAdjustment.startsWith("-") ? 0x3E69 : 0xD9A8;  // easier = green, harder = red (mempool colours)
+    background.setTextColor(c);
+    background.drawString(values[i].c_str(), 314, y + rowH / 2, 2);
   }
 
   background.pushSprite(0, 0);
