@@ -1,75 +1,75 @@
 # NerdMiner Mempool
 
-Fork de [BitMaker-hub/NerdMiner_v2](https://github.com/BitMaker-hub/NerdMiner_v2) (licencia MIT) para la **LilyGO T-Display S3**, con pantallas inspiradas en [mempool.space](https://mempool.space). Sigue siendo un minero solo de Bitcoin "de lotería": las probabilidades de encontrar un bloque son astronómicamente bajas, es un proyecto para aprender y para tener un panel de la red en la mesa.
+A fork of [BitMaker-hub/NerdMiner_v2](https://github.com/BitMaker-hub/NerdMiner_v2) (MIT licence) for the **LilyGO T-Display S3**, with screens inspired by [mempool.space](https://mempool.space). It is still a "lottery" Bitcoin solo miner: the odds of finding a block are astronomically low. Think of it as a learning project and a live Bitcoin network dashboard for your desk.
 
-## Pantallas
+## Screens
 
-Rotan solas cada 20 s (el botón de arriba pasa a la siguiente). Todas comparten cabecera: precio de BTC y hora.
+Screens rotate automatically every 20 s (the top button jumps to the next one). All of them share the same header: BTC price and local time.
 
 | | |
 |---|---|
-| ![Mempool](docs/screens/1-mempool.png) **1. Mempool** – bloques pendientes (color por comisión) y minados, tu hashrate y mejor share frente a la red | ![Pools](docs/screens/2-pools.png) **2. Pools** – bloques por pool en la última semana |
-| ![Hashrate](docs/screens/3-hashrate.png) **3. Hashrate y dificultad** – gráfica de 1 año (media de 14 días + escalones de dificultad) | ![Lightning](docs/screens/4-lightning.png) **4. Lightning** – nodos por país, capacidad, nodos, canales y comisión media |
-| ![Summary](docs/screens/5-summary.png) **5. You vs the network** – resumen: tu parte de la red, probabilidad de bloque, tiempo esperado, próximo ajuste… | |
+| ![Mempool](docs/screens/1-mempool.png) **1. Mempool** – pending blocks (coloured by fee rate) and recently mined blocks, plus your hashrate and best share vs the network | ![Pools](docs/screens/2-pools.png) **2. Pools** – blocks found per mining pool over the last week |
+| ![Hashrate](docs/screens/3-hashrate.png) **3. Hashrate & difficulty** – 1-year chart (14-day moving average + difficulty steps) | ![Lightning](docs/screens/4-lightning.png) **4. Lightning** – nodes per country, capacity, nodes, channels and average fee rate |
+| ![Summary](docs/screens/5-summary.png) **5. You vs the network** – summary: your share of the network, block odds, expected time to a block, next difficulty adjustment… | |
 
-*Imágenes generadas con datos de ejemplo; en la placa se ven los datos reales de la API pública de mempool.space.*
+*Previews rendered with sample data; the device shows live data from the public mempool.space API.*
 
-Refresco de datos: mempool cada 1 min · pools cada 30 min · gráfica y Lightning cada hora.
+Data refresh: mempool every minute · pools every 30 min · chart and Lightning every hour.
 
-## Instalación
+## Installation
 
-Necesitas un **ordenador con Chrome o Edge** (desde el móvil no se puede flashear) y un **cable USB-C de datos** (muchos cables solo cargan).
+You need a **computer with Chrome or Edge** (flashing does not work from a phone) and a **USB-C data cable** (many cables are charge-only).
 
-### 1. Descarga el firmware
-En la sección [**Releases**](../../releases/latest) descarga `nerdminer-mempool-tdisplay-s3.bin`. Se publica automáticamente con cada cambio.
+### 1. Download the firmware
+Go to [**Releases**](../../releases/latest) and download `nerdminer-mempool-tdisplay-s3.bin`. It is published automatically on every change.
 
-### 2. Pon la placa en modo descarga
-Con la placa colocada con el **USB-C a la derecha**:
-1. Desconecta el USB.
-2. Mantén pulsado el **botón de abajo** (BOOT).
-3. Sin soltarlo, conecta el cable; espera 1 s y suelta. La pantalla se queda en negro: es normal.
+### 2. Put the board in download mode
+With the board held so the **USB-C port is on the right**:
+1. Unplug the USB cable.
+2. Press and hold the **bottom button** (BOOT).
+3. While holding it, plug the cable in; wait 1 s and release. The screen stays black – that is expected.
 
-### 3. Flashea con esptool-js
-1. Abre <https://espressif.github.io/esptool-js/> y pulsa **Connect**. Elige el puerto (*USB JTAG/serial debug unit*, *ESP32-S3*, `COMx` o `cu.usbmodem…`).
-2. En la tabla **Program**:
-   - **Flash Address:** `0x0` ⚠️ (por defecto pone `0x1000`, que es para el ESP32 clásico; con eso no arranca).
+### 3. Flash it with esptool-js
+1. Open <https://espressif.github.io/esptool-js/> and click **Connect**. Pick the port (*USB JTAG/serial debug unit*, *ESP32-S3*, `COMx` or `cu.usbmodem…`).
+2. In the **Program** table:
+   - **Flash Address:** `0x0` ⚠️ (the default `0x1000` is for the classic ESP32; the board will not boot with it).
    - **File:** `nerdminer-mempool-tdisplay-s3.bin`.
-   - Flash Mode / Frequency / Size: **keep**. *Erase all*: sin marcar.
-3. Pulsa **Program**. Debe terminar con `Hash of data verified.` y `Hard resetting via RTS pin...`.
-4. Pulsa **Disconnect** y luego **RST** (botón lateral), o desconecta y vuelve a conectar el USB.
+   - Flash Mode / Frequency / Size: **keep**. *Erase all*: unchecked.
+3. Click **Program**. It must finish with `Hash of data verified.` and `Hard resetting via RTS pin...`.
+4. Click **Disconnect**, then press **RST** (side button) or unplug and replug the USB cable.
 
-> Si "Connect" no detecta la placa: repite el paso 2, prueba otro cable, conéctala directamente al PC (sin hub) y cierra Arduino IDE u otros monitores serie.
-> Si se queda colgado en "Writing at…": Disconnect, cambia el baudrate a **115200** y vuelve a intentarlo.
-> El botón **Erase Flash** no hace falta para actualizar. Úsalo solo si algo va mal (pantalla en negro, reinicios en bucle): borra también la configuración guardada y el récord de mejor share; después flashea de nuevo en `0x0`.
+> If "Connect" does not find the board: repeat step 2, try another cable, plug it straight into the computer (no hub) and close Arduino IDE or any other serial monitor.
+> If it hangs on "Writing at…": Disconnect, set the baud rate to **115200** and try again.
+> You do not need **Erase Flash** to update. Only use it if something goes wrong (black screen, boot loop): it also wipes the saved settings and your best-share record. Afterwards, flash again at `0x0`.
 
-### 4. Configura el minero
-Tras el primer arranque (o tras borrar la flash) la placa crea la Wi-Fi **NerdMinerAP**:
-1. Conéctate desde el móvil (contraseña `MineYourCoins`). Si el portal no se abre solo, entra en **http://192.168.4.1**.
-2. Rellena:
-   - Tu Wi-Fi de casa.
-   - Pool: `public-pool.io` o `pool.nerdminers.org`, puerto **3333**.
-   - Tu dirección BTC (si algún día encontrara un bloque, el premio va ahí).
-   - Zona horaria: por ejemplo **4** para Dubái o **1** para España (el "mejor share de hoy" se reinicia a tu medianoche).
-3. Guarda. En 1–2 minutos empieza a minar; los datos de mempool tardan un poco más en aparecer la primera vez.
+### 4. Configure the miner
+On first boot (or after erasing the flash) the board creates a Wi-Fi network called **NerdMinerAP**:
+1. Join it from your phone (password `MineYourCoins`). If the portal does not open by itself, browse to **http://192.168.4.1**.
+2. Fill in:
+   - Your home Wi-Fi.
+   - Pool: `public-pool.io` or `pool.nerdminers.org`, port **3333**.
+   - Your BTC address (if you ever hit a block, the reward goes there).
+   - Time zone offset from UTC, e.g. **4** for Dubai or **1** for Spain (the "best share today" resets at your local midnight).
+3. Save. Mining starts within 1–2 minutes; mempool data takes a little longer to show up the first time.
 
-## Botones y reseteo
-Con el **USB-C a la derecha**:
+## Buttons and reset
+With the **USB-C port on the right**:
 
-| Acción | Botón de arriba | Botón de abajo |
+| Action | Top button | Bottom button |
 |---|---|---|
-| Clic | Siguiente pantalla | Apagar / encender pantalla |
-| Doble clic | – | Girar la pantalla |
-| Mantener **5 s** con la placa encendida | **Borra la configuración** y vuelve a crear NerdMinerAP | – |
-| Mantener **mientras conectas** el USB | Entra en **modo configuración** (NerdMinerAP) conservando lo guardado | **Modo descarga** para flashear |
+| Click | Next screen | Screen off / on |
+| Double click | – | Rotate the screen |
+| Hold **5 s** while running | **Wipes the settings** and starts NerdMinerAP again | – |
+| Hold **while plugging in** the USB | **Configuration mode** (NerdMinerAP) keeping current settings | **Download mode** for flashing |
 
-Para actualizar a una versión nueva repite los pasos 1–3 (sin Erase Flash): la configuración se conserva.
+To update to a new version, repeat steps 1–3 (no Erase Flash): your settings are kept.
 
-## Para desarrolladores
-- Entorno PlatformIO: `NerdminerV2` (`pio run -e NerdminerV2`). GitHub Actions lo compila en cada push y publica la release `latest`.
-- Pantallas: `src/drivers/displays/tDisplayDriver.cpp` (lista `tDisplayCyclicScreens`); datos: `src/monitor.cpp`. Las pantallas originales de NerdMiner siguen en el código, solo están fuera de la rotación.
-- Tiempo de rotación: `-D AUTO_ROTATE_SCREENS_SEC=20` en `platformio.ini` (0 = sin rotación automática).
-- El mapa de Lightning sitúa los nodos en el centro de cada país (la API da nodos por país); las líneas entre países son decorativas.
-- Sincronizar con el original: `git remote add upstream https://github.com/BitMaker-hub/NerdMiner_v2 && git fetch upstream && git merge upstream/master`.
+## For developers
+- PlatformIO environment: `NerdminerV2` (`pio run -e NerdminerV2`). GitHub Actions builds it on every push and publishes the `latest` release.
+- Screens: `src/drivers/displays/tDisplayDriver.cpp` (list `tDisplayCyclicScreens`); data: `src/monitor.cpp`. The original NerdMiner screens are still in the code, just out of the rotation.
+- Rotation time: `-D AUTO_ROTATE_SCREENS_SEC=20` in `platformio.ini` (0 = no auto-rotation).
+- The Lightning map places nodes at each country's centre (the API gives nodes per country); the lines between countries are decorative.
+- Sync with upstream: `git remote add upstream https://github.com/BitMaker-hub/NerdMiner_v2 && git fetch upstream && git merge upstream/master`.
 
 
 ---
