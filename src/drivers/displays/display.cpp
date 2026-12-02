@@ -1,3 +1,4 @@
+#include <Arduino.h> // custom: millis() for auto-rotation
 #include "display.h"
 
 #ifdef NO_DISPLAY
